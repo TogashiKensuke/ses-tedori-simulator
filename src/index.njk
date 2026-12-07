@@ -8,6 +8,9 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
 {%- set kaigoAges = constants.KAIGO_AGE | ageRange -%}
 {#- 免責の共通部分。上部の要約とフッターの全文で同じ文を使う -#}
 {%- set adviceNotice = "税務アドバイスではありません。具体的な判断は税理士等の専門家にご相談ください。" -%}
+{#- AdSense のパブリッシャー ID と広告ユニット（REVIEW.md 2.） -#}
+{%- set adClient = "ca-pub-3511287061760981" -%}
+{%- set adSlot = "2761642003" -%}
 {#- 数値の入力欄。範囲と step は limits（INPUT_LIMITS の1項目）から出す -#}
 {%- macro numberInput(name, lim, value, label, id="", inputmode="decimal") -%}
 <input{% if id %} id="{{ id }}"{% endif %} name="{{ name }}" type="number" inputmode="{{ inputmode }}" min="{{ lim.min }}" max="{{ lim.max }}" step="{{ lim | step }}" value="{{ value }}" aria-label="{{ label }}" required>
@@ -32,6 +35,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
   <title>{{ title }}</title>
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ adClient }}" crossorigin="anonymous"></script>
 </head>
 <body>
   <header class="site-header">
@@ -41,7 +45,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
       <aside class="disclaimer" aria-labelledby="disclaimer-summary-title">
         <h2 id="disclaimer-summary-title">このツールについて</h2>
         <p>
-          {{ constants.TAX_YEAR_LABEL }}の税制・料率に基づく概算です。{{ adviceNotice }}
+          {{ constants.TAX_BASIS_SENTENCE }}{{ adviceNotice }}
           <a href="#disclaimer-full">前提・免責・出典はページ下部</a>
         </p>
       </aside>
@@ -131,7 +135,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
           <button type="button" class="button-secondary" id="kokuho-reset">{{ constants.MUNICIPALITY_LABEL }}の値に戻す</button>
         </details>
       </form>
-      <p class="note">初期値はすべてサンプル値で、実在の個人の数値ではありません。入力した値はこのブラウザの中だけで計算し、送信・保存しません。</p>
+      <p class="note">初期値はすべてサンプル値で、実在の個人の数値ではありません。入力した値はこのブラウザの中だけで計算し、このツールからは送信・保存しません。なお、このページには Google AdSense の広告が表示され、Google が cookie を使用します（<a href="https://gatowostudio.com/privacy-policy/">プライバシーポリシー</a>）。</p>
     </section>
 
     <!-- 比較サマリ（SPEC 8. 節の③。⑤の待遇の違いも、金額と同じ画面に見えるようここに置く） -->
@@ -221,12 +225,27 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
     </section>
   </main>
 
+  <!-- 広告（AdSense 手動ユニット）。freelance.gatowostudio.com のチェッカーと同じ形。ins と push は AdSense の配布コードのまま（style もそのため） -->
+  <div class="container">
+    <div class="ad-area">
+      <ins class="adsbygoogle"
+           style="display:block"
+           data-ad-client="{{ adClient }}"
+           data-ad-slot="{{ adSlot }}"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
+      <script>
+        (adsbygoogle = window.adsbygoogle || []).push({});
+      </script>
+    </div>
+  </div>
+
   <!-- 前提・免責・出典（SPEC 8. 節の⑥、9. 節） -->
   <footer class="site-footer" id="disclaimer-full">
     <div class="container">
       <section aria-labelledby="disclaimer-title">
         <h2 id="disclaimer-title">免責</h2>
-        <p class="disclaimer">このシミュレーションは、{{ constants.TAX_YEAR_LABEL }}の税制・料率に基づく概算です。実際の税額・保険料は、扶養の状況、各種控除、前年の所得などにより変わります。{{ adviceNotice }}</p>
+        <p class="disclaimer">{{ constants.TAX_BASIS_SENTENCE }}実際の税額・保険料は、扶養の状況、各種控除、前年の所得などにより変わります。{{ adviceNotice }}</p>
       </section>
 
       <section aria-labelledby="assumptions-title">
@@ -257,6 +276,8 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
           {%- endfor %}
         </ul>
       </section>
+      <!-- 広告（AdSense）の cookie 利用を開示するため。チェッカーと同じリンク -->
+      <p><a href="https://gatowostudio.com/privacy-policy/">プライバシーポリシー</a></p>
     </div>
   </footer>
 </body>

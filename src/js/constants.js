@@ -1,21 +1,32 @@
 /**
- * 税率・料率・控除額の定数（2026年度＝令和8年基準）。
+ * 税率・料率・控除額の定数。計算の基準となる年・年度は下の *_YEAR 定数と YEAR_BASIS_NOTES を参照。
  *
  * 年度更新はこのファイルの値を差し替えるだけで済むようにしてある。
  * 各値の根拠は SPEC.md 4. 節と、画面下部の出典リンク（SOURCES）を参照。
  *
  * 料率はすべて「%」で書く（例：4.96 は 4.96%）。小数第 RATE_DECIMALS 位まで使える（精度の扱いは calc.js の applyRate）。
  * 画面の文言のうち、年齢・控除額・自治体名・年度の前提（YEAR_BASIS_NOTES）はテンプレートがここを参照する。
- * 免責文など SPEC 9. 節で文面が決まっているものはテンプレートに直接書いている。
+ * 免責文のうち年度に依存しない部分（SPEC 9. 節）はテンプレートに直接書いている。
  */
 
-export const TAX_YEAR_LABEL = '2026年度（令和8年）';
+/**
+ * 計算の基準となる年・年度。年度更新時はここと、各定数の値・YEAR_BASIS_NOTES の本文を書き換える。
+ * 住民税は同じ年の所得にかかる翌年度分として扱う（SPEC 3.）。料率は公表済みの年度の値を使う。
+ */
+const INCOME_TAX_YEAR = '令和8年分';
+const RESIDENT_TAX_YEAR = '令和9年度分';
+const RATES_YEAR = '令和8年度';
+
+/** 免責文のうち、計算の基準となる年・年度を述べる文（SPEC 9. 節）。画面上部の要約とページ下部の免責文で共有する */
+export const TAX_BASIS_SENTENCE =
+  `このシミュレーションは、所得税は${INCOME_TAX_YEAR}、住民税は${RESIDENT_TAX_YEAR}の税制に基づく概算です` +
+  `（住民税の税率・均等割、社会保険料・国民健康保険料は${RATES_YEAR}の公表値を用いています）。`;
 
 /** 住民税・国民健康保険料の初期値に使っている自治体と年度 */
 export const MUNICIPALITY_LABEL = '横浜市';
 /** 協会けんぽの健康保険料率の都道府県 */
 export const PREFECTURE_LABEL = '神奈川県';
-export const KOKUHO_RATES_LABEL = `${MUNICIPALITY_LABEL}・令和8年度`;
+export const KOKUHO_RATES_LABEL = `${MUNICIPALITY_LABEL}・${RATES_YEAR}`;
 
 export const MONTHS_PER_YEAR = 12;
 

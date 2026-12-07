@@ -408,6 +408,13 @@ ul.note {
   white-space: normal;
 }
 
+/* ---- 広告（AdSense） ---- */
+
+/* 余白はチェッカー（freelance.gatowostudio.com）と同じ */
+.ad-area {
+  margin: 24px 0;
+}
+
 /* ---- フッター（前提・免責・出典） ---- */
 
 .site-footer {
