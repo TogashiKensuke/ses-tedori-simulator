@@ -1,0 +1,197 @@
+/**
+ * 税率・料率・控除額の定数。計算の基準となる年・年度は下の *_YEAR 定数と YEAR_BASIS_NOTES を参照。
+ *
+ * 年度更新はこのファイルの値を差し替えるだけで済むようにしてある。
+ * 各値の根拠は SPEC.md 4. 節と、画面下部の出典リンク（SOURCES）を参照。
+ *
+ * 料率はすべて「%」で書く（例：4.96 は 4.96%）。小数第 RATE_DECIMALS 位まで使える（精度の扱いは calc.js の applyRate）。
+ * 画面の文言のうち、年齢・控除額・自治体名・年度の前提（YEAR_BASIS_NOTES）はテンプレートがここを参照する。
+ * 免責文のうち年度に依存しない部分（SPEC 9. 節）はテンプレートに直接書いている。
+ */
+
+/**
+ * 計算の基準となる年・年度。年度更新時はここと、各定数の値・YEAR_BASIS_NOTES の本文を書き換える。
+ * 住民税は同じ年の所得にかかる翌年度分として扱う（SPEC 3.）。料率は公表済みの年度の値を使う。
+ */
+const INCOME_TAX_YEAR = '令和8年分';
+const RESIDENT_TAX_YEAR = '令和9年度分';
+const RATES_YEAR = '令和8年度';
+
+/** 免責文のうち、計算の基準となる年・年度を述べる文（SPEC 9. 節）。画面上部の要約とページ下部の免責文で共有する */
+export const TAX_BASIS_SENTENCE =
+  `このシミュレーションは、所得税は${INCOME_TAX_YEAR}、住民税は${RESIDENT_TAX_YEAR}の税制に基づく概算です` +
+  `（住民税の税率・均等割、社会保険料・国民健康保険料は${RATES_YEAR}の公表値を用いています）。`;
+
+/** 住民税・国民健康保険料の初期値に使っている自治体と年度 */
+export const MUNICIPALITY_LABEL = '横浜市';
+/** 協会けんぽの健康保険料率の都道府県 */
+export const PREFECTURE_LABEL = '神奈川県';
+export const KOKUHO_RATES_LABEL = `${MUNICIPALITY_LABEL}・${RATES_YEAR}`;
+
+export const MONTHS_PER_YEAR = 12;
+
+/** 料率（%）の小数の桁数。計算（calc.js）と国保料率の入力欄の検証（inputs.js）で共有する */
+export const RATE_DECIMALS = 3;
+
+/**
+ * 計算に使う控除の表（令和8年度税制改正後）。年度更新ではここを差し替える。
+ * 出典：国税庁「令和８年分 年末調整のしかた」3ページ、板橋区「住民税税制改正（令和9年度）」
+ * - kyuyoKojo（給与所得控除）：所得税（令和8年分）と、同じ年の所得にかかる住民税（令和9年度分）で共通。
+ *   給与収入 220万円以下は最低保障額 74万円（令和8・9年分／令和9・10年度分の特例込み）。220万円超は改正なし
+ * - kisoKojoShotokuzei（所得税の基礎控除）：本則 62万円に、合計所得 489万円以下は 42万円、
+ *   489万円超 655万円以下は 5万円を加算（令和8・9年分）。2,350万円超は改正なし
+ *   （住民税の基礎控除は改正なし。KISO_KOJO_JUMINZEI）
+ */
+export const DEDUCTION_TABLES = {
+  /** 給与収入が upTo 以下の区分を当てる */
+  kyuyoKojo: [
+    { upTo: 2_200_000, rate: 0, add: 740_000 },
+    { upTo: 3_600_000, rate: 30, add: 80_000 },
+    { upTo: 6_600_000, rate: 20, add: 440_000 },
+    { upTo: 8_500_000, rate: 10, add: 1_100_000 },
+    { upTo: Infinity, rate: 0, add: 1_950_000 },
+  ],
+  /** 合計所得金額が upTo 以下の区分を当てる */
+  kisoKojoShotokuzei: [
+    { upTo: 4_890_000, amount: 1_040_000 },
+    { upTo: 6_550_000, amount: 670_000 },
+    { upTo: 23_500_000, amount: 620_000 },
+    { upTo: 24_000_000, amount: 480_000 },
+    { upTo: 24_500_000, amount: 320_000 },
+    { upTo: 25_000_000, amount: 160_000 },
+    { upTo: Infinity, amount: 0 },
+  ],
+};
+
+/**
+ * 計算の年・年度の前提として画面に出す文（DEDUCTION_TABLES・料率と一緒に更新する。年度更新時は文中の年号もすべて書き換える）。
+ * 住民税・国保は本来前年の所得にかかるが、SPEC 3. のとおり同じ年の所得で計算する。
+ */
+export const YEAR_BASIS_NOTES = [
+  '所得税は令和8年分（1〜12月）として、令和8年度税制改正後の基礎控除・給与所得控除で計算します。',
+  '住民税は本来前年の所得にかかりますが、本ツールは同じ年（令和8年）の所得で計算します。給与所得控除は令和9年度分（改正後）の額、税率・均等割は令和9年度分が未公表のため令和8年度分の値を使っています。',
+  '社会保険料・国民健康保険料は令和8年度の料率で計算します（国民健康保険料も本来は前年の所得にかかりますが、令和9年度分の料率が未公表のため）。令和8年4月分から始まる子ども・子育て支援金も12か月分で計算しています。',
+];
+
+/** 4.2 住民税の基礎控除（2,400万円超の逓減は扱わず固定） */
+export const KISO_KOJO_JUMINZEI = 430_000;
+
+/**
+ * 4.3 会社員の社会保険料（本人負担率、%）。画面の内訳の行もこの順・このラベルで出す。
+ * kaigoOnly: true の項目は KAIGO_AGE の年齢のみ。
+ */
+export const SHAHO_RATES = [
+  { key: 'kenpo', label: '健康保険', rate: 4.96, kaigoOnly: false }, // 協会けんぽ・神奈川県 9.92% の 1/2
+  { key: 'kaigo', label: '介護保険', rate: 0.81, kaigoOnly: true }, // 1.62% の 1/2
+  { key: 'kosodate', label: '子ども・子育て支援金', rate: 0.115, kaigoOnly: false }, // 0.23% の 1/2
+  { key: 'kosei', label: '厚生年金', rate: 9.15, kaigoOnly: false }, // 18.3% の 1/2
+  { key: 'koyo', label: '雇用保険', rate: 0.5, kaigoOnly: false }, // 一般の事業、5/1,000
+];
+
+/**
+ * 賞与なしの場合、この年収を超えると実際の厚生年金保険料は標準報酬月額の上限（65万円）で頭打ちになり、
+ * 本ツールの「年収×料率」より少なくなる（計算には反映せず、画面に注記を出す目安。65万円×12か月）。
+ */
+export const SHAHO_CAP_NOTICE_SALARY = 7_800_000;
+
+/** 介護保険（会社員の介護保険料・国保の介護分）の対象年齢。min 以上 max 以下 */
+export const KAIGO_AGE = { min: 40, max: 64 };
+
+/** 4.4 所得税の速算表。課税所得が upTo 以下の区分を当てる */
+export const SHOTOKUZEI_TABLE = [
+  { upTo: 1_949_000, rate: 5, deduction: 0 },
+  { upTo: 3_299_000, rate: 10, deduction: 97_500 },
+  { upTo: 6_949_000, rate: 20, deduction: 427_500 },
+  { upTo: 8_999_000, rate: 23, deduction: 636_000 },
+  { upTo: 17_999_000, rate: 33, deduction: 1_536_000 },
+  { upTo: 39_999_000, rate: 40, deduction: 2_796_000 },
+  { upTo: Infinity, rate: 45, deduction: 4_796_000 },
+];
+
+/** 復興特別所得税（%） */
+export const FUKKO_RATE = 2.1;
+
+/** 4.5 住民税（横浜市・令和8年度） */
+export const JUMINZEI = {
+  shotokuwariRate: 10.025, // 市民税 8% ＋ 県民税 2.025%（水源環境保全税の超過課税を含む）
+  kintowari: 5_200, // 市民税 3,900円 ＋ 県民税 1,300円
+  shinrinKankyozei: 1_000, // 森林環境税（国税、住民税と併せて徴収）
+};
+
+/** 4.6 青色申告特別控除（e-Tax 申告または優良な電子帳簿保存が前提） */
+export const AOIRO_KOJO = 650_000;
+
+/** 4.7 国民年金保険料の月額（令和8年度）。年度更新時はこの値だけ変える */
+export const KOKUNEN_MONTHLY = 17_920;
+
+/** 国民年金の加入義務がある年齢。min 以上 max 以下 */
+export const KOKUNEN_AGE = { min: 20, max: 59 };
+
+/** 4.8 国民健康保険の賦課標準から差し引く基礎控除（横浜市） */
+export const KOKUHO_KISO_KOJO = 430_000;
+
+/**
+ * 4.8 国民健康保険料（横浜市・令和8年度、被保険者1人）。
+ * 画面の「国保料率の上書き」の初期値もここから取る。
+ * kaigoOnly: true の区分は KAIGO_AGE の年齢のみ。
+ */
+export const KOKUHO_DEFAULT = [
+  { key: 'iryo', label: '医療分', rate: 8.33, perCapita: 40_870, cap: 670_000, kaigoOnly: false },
+  { key: 'shien', label: '支援分', rate: 2.62, perCapita: 13_380, cap: 260_000, kaigoOnly: false },
+  { key: 'kodomo', label: '子ども分', rate: 0.34, perCapita: 1_770, cap: 30_000, kaigoOnly: false },
+  { key: 'kaigo', label: '介護分', rate: 2.84, perCapita: 16_200, cap: 170_000, kaigoOnly: true },
+];
+
+/** 4.9 個人事業税（神奈川県） */
+export const KOJIN_JIGYOZEI = {
+  jigyonushiKojo: 2_900_000,
+  rate: 5,
+};
+
+/** 4. 分岐点の探索範囲と刻み（円） */
+export const BREAKEVEN_SEARCH = {
+  min: 100_000,
+  max: 3_000_000,
+  step: 1_000,
+};
+
+/** 9. 出典リンク */
+export const SOURCES = [
+  {
+    label: '国税庁「令和８年度税制改正による所得税の基礎控除の引上げ等について」（所得税の基礎控除・給与所得控除）',
+    url: 'https://www.nta.go.jp/users/gensen/2026kiso/index.htm',
+  },
+  {
+    label: '国税庁「令和８年分 年末調整のしかた」昨年と比べて変わった点（所得税の基礎控除・給与所得控除の表）',
+    url: 'https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf',
+  },
+  {
+    label: '板橋区「住民税税制改正（令和9年度）」（住民税の給与所得控除。令和9年度分は全国共通の改正）',
+    url: 'https://www.city.itabashi.tokyo.jp/tetsuduki/zei/shiryo/1066813.html',
+  },
+  {
+    label: '熊本市「令和8年度税制改正概要」（住民税の給与所得控除の令和9・10年度分の特例）',
+    url: 'https://www.city.kumamoto.jp/kiji00373630/index.html',
+  },
+  {
+    label: '日本年金機構「国民年金の保険料はいくらですか。」（国民年金保険料）',
+    url: 'https://www.nenkin.go.jp/section/faq/kokunen/seido/hokenryo/seidosetsumei/20150331.html',
+  },
+  {
+    label: '協会けんぽ「令和8年度の協会けんぽの保険料率は3月分（4月納付分）から改定されます」（健康保険・介護保険・子ども・子育て支援金の料率）',
+    url: 'https://www.kyoukaikenpo.or.jp/about/business/insurance_rate/rate_prefectures/r08/index.html',
+  },
+  {
+    label: '厚生労働省「令和８（2026）年度 雇用保険料率のご案内」（雇用保険料率）',
+    url: 'https://jsite.mhlw.go.jp/akita-roudoukyoku/content/contents/002599678.pdf',
+  },
+  {
+    label: '横浜市「特別徴収税額通知書裏面の計算方法等について（令和８年度分）」（住民税）',
+    url: 'https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/tokubetsuchoshu-keisan/zeituuR8.html',
+  },
+  // URL の「r7」は横浜市側のページ名のまま（令和8年度の料率が掲載されている。SPEC 4.8 で確認済み）
+  {
+    label: '横浜市「令和8年度保険料率」（国民健康保険料）',
+    url: 'https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/kokuho/hokenryo/r7hokennryouritu.html',
+  },
+];

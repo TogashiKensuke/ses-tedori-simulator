@@ -1,0 +1,443 @@
+/*
+ * 配色・書体・角丸は既存サイト（フリー転向 手続き期限チェッカー）の値にそろえている。
+ */
+:root {
+  --color-text: #1f2328;
+  --color-muted: #59636e;
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fbfcfd;
+  --color-border: #d0d7de;
+  --color-accent: #0b5cad;
+
+  /* 会社員とフリーを見分けるための色。どちらも白背景上で十分なコントラストを確保する */
+  --employee-fg: var(--color-accent);
+  --employee-bg: #e7f0fa;
+  --freelance-fg: #116329;
+  --freelance-bg: #e6f6ea;
+
+  --error-fg: #a40e26;
+  --error-bg: #ffe3e6;
+  --disclaimer-bg: #fff8e1;
+  --disclaimer-border: #d4a72c;
+
+  --radius: 10px;
+  --radius-sm: 6px; /* 入力欄・ボタン */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  line-height: 1.7;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 0 0 12px;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+  color: var(--color-muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* ---- ヘッダーと免責 ---- */
+
+.site-header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: 24px 0 16px;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--color-muted);
+}
+
+.disclaimer {
+  border: 2px solid var(--disclaimer-border);
+  background: var(--disclaimer-bg);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+
+.disclaimer h2 {
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+
+.disclaimer p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.noscript,
+.error {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  color: var(--error-fg);
+  background: var(--error-bg);
+}
+
+/* ---- パネル（入力・比較・内訳） ---- */
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 20px 16px;
+  margin: 24px 0;
+}
+
+/* ---- 入力 ---- */
+
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 16px 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field > label,
+.field > legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.field__control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field input[type="number"],
+.kokuho-table input {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  text-align: right;
+}
+
+.unit {
+  white-space: nowrap;
+}
+
+.field__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.kokuho-override {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+
+ul.note {
+  padding-left: 1.4em;
+}
+
+.kokuho-override summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.kokuho-table {
+  border-collapse: collapse;
+  margin: 12px 0;
+  min-width: 560px;
+}
+
+.kokuho-table th,
+.kokuho-table td {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.kokuho-table thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.button-secondary {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+/* ---- 比較サマリ ---- */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.summary__card {
+  border-radius: var(--radius);
+  padding: 16px;
+  border-top: 6px solid;
+}
+
+.summary__card--employee {
+  background: var(--employee-bg);
+  border-top-color: var(--employee-fg);
+}
+
+.summary__card--freelance {
+  background: var(--freelance-bg);
+  border-top-color: var(--freelance-fg);
+}
+
+.summary__card p {
+  margin: 4px 0 0;
+}
+
+.summary__label {
+  display: inline-block;
+  min-width: 6em;
+  font-size: 0.88rem;
+  color: var(--color-muted);
+}
+
+.summary__annual strong {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__monthly {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__diff,
+.summary__breakeven {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  font-weight: 600;
+}
+
+.summary__breakeven {
+  margin-top: 8px;
+}
+
+.subhead {
+  margin: 28px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--color-border);
+}
+
+/* ---- 待遇の違い・内訳の表 ---- */
+
+.benefits,
+.detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.benefits th,
+.benefits td,
+.detail-table th,
+.detail-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.benefits thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.benefits tbody th,
+.benefits td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.benefits td:last-child {
+  color: var(--freelance-fg);
+}
+
+/* スマホ幅では3列だとフリー列が細くなり読みにくいので、項目ごとに縦に積む */
+@media (max-width: 600px) {
+  .benefits thead {
+    display: none;
+  }
+
+  .benefits tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .benefits th,
+  .benefits td {
+    display: block;
+    padding: 2px 0;
+    border-bottom: none;
+  }
+
+  .benefits td:nth-child(2) {
+    white-space: normal;
+  }
+
+  .benefits td::before {
+    content: attr(data-label) "：";
+    color: var(--color-muted);
+  }
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.breakdown__item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+
+.breakdown__item summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.detail-table {
+  margin-top: 8px;
+}
+
+.detail-table th {
+  font-weight: normal;
+}
+
+.detail-table td {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-table__group th,
+.detail-table__group td {
+  font-weight: 600;
+}
+
+.detail-table__sub th {
+  padding-left: 24px;
+  color: var(--color-muted);
+}
+
+.detail-table__sub td {
+  color: var(--color-muted);
+}
+
+.detail-table__total th,
+.detail-table__total td {
+  font-weight: 700;
+  border-top: 2px solid var(--color-text);
+  border-bottom: none;
+}
+
+/* 上限に達した国保の区分は「上限。計算値 …」を添えるため折り返しを許す */
+.detail-table td.detail-table__wrap {
+  white-space: normal;
+}
+
+/* ---- 広告（AdSense） ---- */
+
+/* 余白はチェッカー（freelance.gatowostudio.com）と同じ */
+.ad-area {
+  margin: 24px 0;
+}
+
+/* ---- フッター（前提・免責・出典） ---- */
+
+.site-footer {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding: 24px 0 40px;
+  margin-top: 40px;
+  font-size: 0.92rem;
+}
+
+.site-footer section + section {
+  margin-top: 24px;
+}
+
+.site-footer h2 {
+  font-size: 1.05rem;
+}
+
+.site-footer ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.sources li + li {
+  margin-top: 4px;
+}
