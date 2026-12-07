@@ -1,0 +1,15 @@
+{
+  "name": "ses-tedori-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SES単価と会社員年収の手取り比較シミュレーター",
+  "type": "module",
+  "scripts": {
+    "build": "eleventy",
+    "start": "eleventy --serve",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.2"
+  }
+}

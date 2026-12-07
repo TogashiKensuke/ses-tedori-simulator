@@ -1,0 +1,263 @@
+---
+title: SES手取り比較シミュレーター
+description: SESの月単価と経費、会社員の年収を入れると、個人事業主（フリー）と会社員の手取りを横並びで比較し、手取りが逆転する月単価も表示します。
+---
+{#- 年齢・控除額・自治体名・入力範囲・初期値は src/js/constants.js と src/js/inputs.js から取る（直書きしない） -#}
+{%- set limits = inputs.INPUT_LIMITS -%}
+{%- set defaults = inputs.INPUT_DEFAULTS -%}
+{%- set kaigoAges = constants.KAIGO_AGE | ageRange -%}
+{#- 免責の共通部分。上部の要約とフッターの全文で同じ文を使う -#}
+{%- set adviceNotice = "税務アドバイスではありません。具体的な判断は税理士等の専門家にご相談ください。" -%}
+{#- 数値の入力欄。範囲と step は limits（INPUT_LIMITS の1項目）から出す -#}
+{%- macro numberInput(name, lim, value, label, id="", inputmode="decimal") -%}
+<input{% if id %} id="{{ id }}"{% endif %} name="{{ name }}" type="number" inputmode="{{ inputmode }}" min="{{ lim.min }}" max="{{ lim.max }}" step="{{ lim | step }}" value="{{ value }}" aria-label="{{ label }}" required>
+{%- endmacro -%}
+{#- 所得税・住民税の内訳行。会社員とフリーで同じ形 -#}
+{%- macro taxRows(prefix) %}
+              <tr class="detail-table__group"><th scope="row">所得税（復興特別所得税込み）</th><td data-out="{{ prefix }}.shotokuzei.tax" data-sign="minus"></td></tr>
+              <tr class="detail-table__group"><th scope="row">住民税</th><td data-out="{{ prefix }}.juminzei.total" data-sign="minus"></td></tr>
+              <tr class="detail-table__sub"><th scope="row">所得割</th><td data-out="{{ prefix }}.juminzei.shotokuwari"></td></tr>
+              <tr class="detail-table__sub"><th scope="row">均等割</th><td data-out="{{ prefix }}.juminzei.kintowari"></td></tr>
+              <tr class="detail-table__sub"><th scope="row">森林環境税</th><td data-out="{{ prefix }}.juminzei.shinrinKankyozei"></td></tr>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ description }}">
+  <!-- theme-color と favicon の #0b5cad は style.css の --color-accent と同じ値 -->
+  <meta name="theme-color" content="#0b5cad">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b5cad'/%3E%3Ctext x='50' y='70' font-size='56' text-anchor='middle' fill='white' font-family='sans-serif'%3E%C2%A5%3C/text%3E%3C/svg%3E">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <h1>{{ title }}</h1>
+      <p class="lead">SESの月単価と会社員の年収から、フリー（個人事業主）と会社員の手取りを比べ、手取りが逆転する月単価を出します。</p>
+      <aside class="disclaimer" aria-labelledby="disclaimer-summary-title">
+        <h2 id="disclaimer-summary-title">このツールについて</h2>
+        <p>
+          {{ constants.TAX_YEAR_LABEL }}の税制・料率に基づく概算です。{{ adviceNotice }}
+          <a href="#disclaimer-full">前提・免責・出典はページ下部</a>
+        </p>
+      </aside>
+    </div>
+  </header>
+
+  <main class="container">
+    <noscript>
+      <p class="noscript">このツールは JavaScript で計算します。JavaScript を有効にしてご利用ください。</p>
+    </noscript>
+
+    <!-- 入力（SPEC 8. 節の②） -->
+    <section class="panel" aria-labelledby="inputs-title">
+      <h2 id="inputs-title">条件を入力</h2>
+      <form id="inputs" class="inputs" novalidate>
+        <div class="field">
+          <label for="monthly-price">{{ limits.monthlyPrice.label }}</label>
+          <div class="field__control">
+            {{ numberInput("monthlyPrice", limits.monthlyPrice, defaults.monthlyPrice, limits.monthlyPrice.label, id="monthly-price") }}
+            <span class="unit">{{ limits.monthlyPrice.unit }}</span>
+          </div>
+          <p class="field__hint">消費税込みの月額請求額</p>
+        </div>
+
+        <fieldset class="field">
+          <legend>経費</legend>
+          <div class="segmented">
+            {%- for key, mode in inputs.EXPENSE_MODES %}
+            <label><input type="radio" name="expenseMode" value="{{ key }}"{% if key == defaults.expenseMode %} checked{% endif %}> {{ mode.choiceLabel }}</label>
+            {%- endfor %}
+          </div>
+          {%- set expenseMode = inputs.EXPENSE_MODES[defaults.expenseMode] %}
+          <div class="field__control">
+            {{ numberInput("expenseValue", expenseMode, defaults.expenseValue, expenseMode.label, id="expense-value") }}
+            <span class="unit" id="expense-unit">{{ expenseMode.unit }}</span>
+          </div>
+          <p class="field__hint" id="expense-hint">{{ expenseMode.hint }}</p>
+        </fieldset>
+
+        <div class="field">
+          <label for="salary">{{ limits.salary.label }}</label>
+          <div class="field__control">
+            {{ numberInput("salary", limits.salary, defaults.salary, limits.salary.label, id="salary") }}
+            <span class="unit">{{ limits.salary.unit }}</span>
+          </div>
+          <p class="field__hint">賞与を含む年額総支給</p>
+        </div>
+
+        <div class="field">
+          <label for="age">{{ limits.age.label }}</label>
+          <div class="field__control">
+            {{ numberInput("age", limits.age, defaults.age, limits.age.label, id="age", inputmode="numeric") }}
+            <span class="unit">{{ limits.age.unit }}</span>
+          </div>
+          <p class="field__hint">{{ limits.age | ageRange }}。{{ constants.KAIGO_AGE.min }}歳以上で介護保険がかかります</p>
+        </div>
+
+        <details class="kokuho-override">
+          <summary>国保料率を書き換える（詳細設定）</summary>
+          <p class="note">初期値は{{ constants.KOKUHO_RATES_LABEL }}（被保険者1人）の値です。自分の自治体の国民健康保険料の料率に書き換えられます。</p>
+          <ul class="note">
+            <li>平等割（世帯割）がある自治体では、その額を均等割に足して入れてください。</li>
+            <li>書き換わるのは国民健康保険料だけです。住民税と会社員の健康保険料は{{ constants.MUNICIPALITY_LABEL }}・{{ constants.PREFECTURE_LABEL }}の値のまま計算します。</li>
+          </ul>
+          <div class="table-scroll">
+            <table class="kokuho-table">
+              <thead>
+                <tr>
+                  <th scope="col">区分</th>
+                  {%- for f in inputs.KOKUHO_FIELDS %}
+                  <th scope="col">{{ f.label }}</th>
+                  {%- endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {%- for r in constants.KOKUHO_DEFAULT %}
+                <tr>
+                  <th scope="row">{{ r.label }}{% if r.kaigoOnly %}（{{ kaigoAges }}）{% endif %}</th>
+                  {%- for f in inputs.KOKUHO_FIELDS %}
+                  <td>{{ numberInput(inputs.kokuhoFieldName(r.key, f.field), f.limits, r[f.field], r.label + "の" + f.label) }}</td>
+                  {%- endfor %}
+                </tr>
+                {%- endfor %}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="button-secondary" id="kokuho-reset">{{ constants.MUNICIPALITY_LABEL }}の値に戻す</button>
+        </details>
+      </form>
+      <p class="note">初期値はすべてサンプル値で、実在の個人の数値ではありません。入力した値はこのブラウザの中だけで計算し、送信・保存しません。</p>
+    </section>
+
+    <!-- 比較サマリ（SPEC 8. 節の③。⑤の待遇の違いも、金額と同じ画面に見えるようここに置く） -->
+    <section class="panel" aria-labelledby="summary-title" aria-live="polite">
+      <h2 id="summary-title">手取りの比較</h2>
+      <p class="error" id="input-error" hidden></p>
+      <div id="results">
+        <div class="summary">
+          <div class="summary__card summary__card--employee">
+            <h3>会社員</h3>
+            <p class="summary__annual"><span class="summary__label">手取り年額</span> <strong data-out="employee.takeHome">—</strong></p>
+            <p class="summary__monthly"><span class="summary__label">月額</span> <span data-out="employee.takeHomeMonthly">—</span></p>
+          </div>
+          <div class="summary__card summary__card--freelance">
+            <h3>フリー（個人事業主）</h3>
+            <p class="summary__annual"><span class="summary__label">手取り年額</span> <strong data-out="freelance.takeHome">—</strong></p>
+            <p class="summary__monthly"><span class="summary__label">月額</span> <span data-out="freelance.takeHomeMonthly">—</span></p>
+          </div>
+        </div>
+        <p class="summary__diff" id="diff">—</p>
+        <p class="summary__breakeven" id="breakeven">—</p>
+        <p class="note" id="shaho-cap-note" hidden>月給が高い場合（賞与なしなら年収{{ constants.SHAHO_CAP_NOTICE_SALARY | man }}超）、実際の厚生年金保険料（さらに高い年収では健康保険料なども）は標準報酬月額の上限で頭打ちになり、ここでの会社員の社会保険料（年収×料率）より少なくなります。その場合、会社員の手取りは実際より低めに、分岐点の月単価も実際より低めに出ます。</p>
+        <p class="note" id="breakeven-expense-note" hidden>経費を年額で入れているため、分岐点は月単価が変わっても経費の年額が同じとして計算しています。</p>
+
+        <h3 class="subhead">金額に表れない待遇の違い</h3>
+        <div class="table-scroll">
+          <table class="benefits">
+            <thead>
+              <tr><th scope="col">項目</th><th scope="col">会社員</th><th scope="col">フリー</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">有給休暇</th><td data-label="会社員">あり</td><td data-label="フリー">有給休暇なし</td></tr>
+              <tr><th scope="row">退職金</th><td data-label="会社員">会社の制度による</td><td data-label="フリー">退職金なし</td></tr>
+              <tr><th scope="row">傷病手当金</th><td data-label="会社員">あり</td><td data-label="フリー">傷病手当金なし（病気・ケガで働けない期間の所得補償がない）</td></tr>
+              <tr><th scope="row">雇用保険</th><td data-label="会社員">あり</td><td data-label="フリー">雇用保険なし（失業給付がない）</td></tr>
+              <tr><th scope="row">厚生年金</th><td data-label="会社員">あり</td><td data-label="フリー">厚生年金なし（将来の年金は国民年金のみで、会社員の厚生年金より少なくなる）</td></tr>
+              <tr><th scope="row">労災保険</th><td data-label="会社員">あり</td><td data-label="フリー">労災保険なし（任意加入の特別加入をしない場合）</td></tr>
+              <tr><th scope="row">福利厚生・賞与</th><td data-label="会社員">会社の制度による</td><td data-label="フリー">会社の福利厚生・賞与なし</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 内訳（SPEC 8. 節の④） -->
+    <section class="panel" aria-labelledby="breakdown-title">
+      <h2 id="breakdown-title">内訳</h2>
+      <div class="breakdown">
+        <details class="breakdown__item">
+          <summary>会社員の内訳</summary>
+          <table class="detail-table">
+            <tbody>
+              <tr><th scope="row">年収（総支給）</th><td data-out="employee.salary"></td></tr>
+              <tr><th scope="row">給与所得控除</th><td data-out="employee.kyuyoKojo"></td></tr>
+              <tr><th scope="row">給与所得</th><td data-out="employee.kyuyoShotoku"></td></tr>
+              <tr class="detail-table__group"><th scope="row">社会保険料（本人負担）</th><td data-out="employee.shaho.total" data-sign="minus"></td></tr>
+              {%- for r in constants.SHAHO_RATES %}
+              <tr class="detail-table__sub"><th scope="row">{{ r.label }}{% if r.kaigoOnly %}（{{ kaigoAges }}）{% endif %}</th><td data-out="employee.shaho.{{ r.key }}"></td></tr>
+              {%- endfor %}
+              {{- taxRows("employee") }}
+              <tr class="detail-table__total"><th scope="row">手取り（年額）</th><td data-out="employee.takeHome"></td></tr>
+            </tbody>
+          </table>
+        </details>
+
+        <details class="breakdown__item">
+          <summary>フリーの内訳</summary>
+          <table class="detail-table">
+            <tbody>
+              <tr><th scope="row">年商（月単価×12）</th><td data-out="freelance.sales"></td></tr>
+              <tr class="detail-table__group"><th scope="row">経費</th><td data-out="freelance.expenseAmount" data-sign="minus"></td></tr>
+              <tr><th scope="row">青色申告特別控除</th><td data-out="freelance.aoiroKojo"></td></tr>
+              <tr><th scope="row">事業所得（青色申告特別控除後）</th><td data-out="freelance.jigyoShotoku"></td></tr>
+              <tr class="detail-table__group"><th scope="row">国民健康保険料</th><td data-out="freelance.kokuho.total" data-sign="minus"></td></tr>
+              {%- for r in constants.KOKUHO_DEFAULT %}
+              <tr class="detail-table__sub"><th scope="row">{{ r.label }}{% if r.kaigoOnly %}（{{ kaigoAges }}）{% endif %}</th><td class="detail-table__wrap" data-out="freelance.kokuho.{{ r.key }}"></td></tr>
+              {%- endfor %}
+              <tr class="detail-table__group"><th scope="row">国民年金保険料</th><td data-out="freelance.kokunen" data-sign="minus"></td></tr>
+              {{- taxRows("freelance") }}
+              <tr class="detail-table__group"><th scope="row">個人事業税</th><td data-out="freelance.jigyozei.tax" data-sign="minus"></td></tr>
+              <tr class="detail-table__total"><th scope="row">手取り（年額）</th><td data-out="freelance.takeHome"></td></tr>
+            </tbody>
+          </table>
+          <p class="note">国民健康保険料は区分ごとの額（円未満切り捨てで表示）を端数のまま合計し、10円未満を切り捨てています。そのため区分の表示額の合計と数円ずれることがあります。</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- 前提・免責・出典（SPEC 8. 節の⑥、9. 節） -->
+  <footer class="site-footer" id="disclaimer-full">
+    <div class="container">
+      <section aria-labelledby="disclaimer-title">
+        <h2 id="disclaimer-title">免責</h2>
+        <p class="disclaimer">このシミュレーションは、{{ constants.TAX_YEAR_LABEL }}の税制・料率に基づく概算です。実際の税額・保険料は、扶養の状況、各種控除、前年の所得などにより変わります。{{ adviceNotice }}</p>
+      </section>
+
+      <section aria-labelledby="assumptions-title">
+        <h2 id="assumptions-title">計算の前提</h2>
+        <ul>
+          <li>単身・扶養なし、給与／事業以外の所得なし。配偶者控除・扶養控除・住宅ローン控除・ふるさと納税などは扱いません。</li>
+          <li>会社員：社会保険料は「年収×本人負担率」で年額を計算します（標準報酬月額の等級・上限は反映しません）。健康保険・介護保険は協会けんぽ（{{ constants.PREFECTURE_LABEL }}）の料率です。</li>
+          <li>フリー：青色申告特別控除{{ constants.AOIRO_KOJO | man }}（e-Tax 申告または優良な電子帳簿保存が前提）、事業主本人のみ（従業員なし）。個人事業税（税率{{ constants.KOJIN_JIGYOZEI.rate }}%）を含み、初年度前提のため翌年の経費算入の効果は反映しません。</li>
+          <li>国民健康保険料は{{ constants.KOKUHO_RATES_LABEL }}の料率（被保険者1人）を初期値としています。「国保料率を書き換える」から自分の自治体の値に変えられます。</li>
+          <li>住民税は{{ constants.MUNICIPALITY_LABEL }}の税率・均等割で計算します。調整控除は省略し、基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}で固定しています。</li>
+          <li>年齢は{{ limits.age | ageRange }}が対象です。国民年金保険料は{{ constants.KOKUNEN_AGE | ageRange }}、介護保険料は{{ kaigoAges }}で計算します。</li>
+          <li>月単価は消費税込みの請求額として扱い、消費税の納税（インボイス制度を含む）は考慮していません。</li>
+          {%- for note in constants.YEAR_BASIS_NOTES %}
+          <li>{{ note }}</li>
+          {%- endfor %}
+          <li>低所得の場合の国民健康保険料の軽減（7割・5割・2割）や住民税の非課税は反映していません。</li>
+          <li>個人事業税は、SES の契約形態や都道府県の判断によっては課税されない場合があります（本ツールは課税されるものとして計算します）。課税されない場合、フリーの手取りは内訳の「個人事業税」の額だけ増えます。</li>
+          <li>任意継続健康保険・小規模企業共済などは扱いません。</li>
+          <li>入力欄の初期値はサンプル値であり、実在の個人の数値ではありません。</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="sources-title">
+        <h2 id="sources-title">出典</h2>
+        <ul class="sources">
+          {%- for s in constants.SOURCES %}
+          <li><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.label }}</a></li>
+          {%- endfor %}
+        </ul>
+      </section>
+    </div>
+  </footer>
+</body>
+</html>
