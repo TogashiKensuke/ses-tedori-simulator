@@ -10,6 +10,8 @@
  */
 import {
   DEDUCTION_TABLES,
+  PRE_REFORM_DEDUCTIONS,
+  REFORM_COMPARISON,
   KISO_KOJO_JUMINZEI,
   SHAHO_RATES,
   KAIGO_AGE,
@@ -26,6 +28,7 @@ import {
   MONTHS_PER_YEAR,
   RATE_DECIMALS,
 } from './constants.js';
+import { toMonthly } from './format.js';
 
 /**
  * 料率は 1/1000 % 単位（RATE_DECIMALS が 3 のとき）の整数に直してから掛ける（4.96% → 4960）。こうすると 4.96% などで浮動小数点の誤差が出ない。
@@ -223,4 +226,20 @@ export function findBreakeven(
     alwaysAboveFrom = price;
   }
   return { status: firstReach === min ? 'belowMin' : 'found', monthlyPrice: firstReach, alwaysAboveFrom };
+}
+
+/**
+ * 令和8年度税制改正の前後（改正前の表／本番の表）で会社員の手取りを年収レンジ別に比べる。
+ * 手取りは calcEmployee（社会保険料・住民税を含む）の値。diff は 改正後 − 改正前（正なら増える）。
+ */
+export function calcReformComparison({ age }) {
+  const { salaryMin, salaryMax, salaryStep } = REFORM_COMPARISON;
+  const rows = [];
+  for (let salary = salaryMin; salary <= salaryMax; salary += salaryStep) {
+    const preTakeHome = calcEmployee({ salary, age, deductions: PRE_REFORM_DEDUCTIONS }).takeHome;
+    const postTakeHome = calcEmployee({ salary, age }).takeHome;
+    const diff = postTakeHome - preTakeHome;
+    rows.push({ salary, preTakeHome, postTakeHome, diff, diffMonthly: toMonthly(diff) });
+  }
+  return rows;
 }

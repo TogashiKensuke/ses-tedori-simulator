@@ -190,6 +190,26 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
       </div>
     </section>
 
+    <!-- 令和8年度税制改正の前後比較（会社員の手取り。年齢は入力欄の値を使う） -->
+    <section class="panel" aria-labelledby="reform-title">
+      <h2 id="reform-title">令和8年度税制改正の前後比較（会社員）</h2>
+      <p class="note">年収別に、改正前（令和7年分）の控除の表と改正後（令和8年分）の控除の表で会社員の手取りを比べます（年齢は上の入力欄の値）。基礎控除（本則{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[2].amount | man }}に特例加算。合計所得金額{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].upTo | man }}以下で合計{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].amount | man }}）と給与所得控除の最低保障額{{ constants.DEDUCTION_TABLES.kyuyoKojo[0].add | man }}の特例が、所得税と住民税に効きます。手取りの差には所得税・住民税の合計の差が入ります（社会保険料は変わりません）。</p>
+      <div class="table-scroll">
+        <table class="detail-table reform-table">
+          <thead>
+            <tr><th scope="col">年収</th><th scope="col">改正前の手取り（年額／月額）</th><th scope="col">改正後の手取り（年額／月額）</th><th scope="col">差（年額／月額）</th></tr>
+          </thead>
+          <tbody id="reform-rows"></tbody>
+        </table>
+      </div>
+      <ul class="note">
+        <li>令和8年分の所得税は、2026年12月の年末調整で精算します（毎月の源泉徴収では経過措置として改正前の扱いが続くため、年末調整で差額が戻ります）。</li>
+        <li>個人住民税の基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}のまま据え置きです。所得税の基礎控除の引上げとは別で、混同しないでください。住民税には給与所得控除の最低保障額の特例（令和9年度分）だけが効きます。</li>
+        <li>課税最低限「178万円」は、給与収入のみ・他の所得なし・社会保険料や住民税を含まない所得税だけの前提の値です（給与収入178万円で所得税0、これを超えると課税が始まります）。</li>
+        <li>制度の数値は国税庁の公表資料で{{ constants.REFORM_COMPARISON.confirmedOn }}に確認しました（出典はページ下部のリンク）。概算であり、{{ adviceNotice }}</li>
+      </ul>
+    </section>
+
     <!-- 内訳（SPEC 8. 節の④） -->
     <section class="panel" aria-labelledby="breakdown-title">
       <h2 id="breakdown-title">内訳</h2>
