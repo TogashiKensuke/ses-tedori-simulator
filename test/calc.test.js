@@ -348,6 +348,20 @@ describe('改正前後の手取り差分（calcReformComparison）', () => {
     assert.equal(rows.find((r) => r.salary === 5_000_000).preTakeHome, 3_898_550);
   });
 
+  test('差は全行で正。500万・600万円は基礎控除の特例加算で大きく、それ以外は約8,200円（基礎控除の本則+4万円×税率20%×1.021）', () => {
+    assert.ok(rows.every((r) => r.diff > 0));
+    assert.equal(rows.find((r) => r.salary === 10_000_000).diff, 8_200);
+    assert.equal(rows.find((r) => r.salary === 5_000_000).diff, 28_200);
+    assert.ok(rows.find((r) => r.salary === 6_000_000).diff > rows.find((r) => r.salary === 5_000_000).diff);
+  });
+
+  test('年収500万円・39歳：改正後の手取りと差を固定（改正前 3,898,550円との差が正）', () => {
+    const r = rows.find((x) => x.salary === 5_000_000);
+    assert.equal(r.postTakeHome - r.preTakeHome, r.diff);
+    assert.ok(r.diff > 0);
+    assert.equal(r.postTakeHome, calcEmployee({ salary: 5_000_000, age: 39, deductions: DEDUCTION_TABLES }).takeHome);
+  });
+
   test('本番の計算は変わらない（改正後の手取りは既定の控除の表と一致）', () => {
     assert.equal(rows[0].postTakeHome, calcEmployee({ salary: REFORM_COMPARISON.salaryMin, age: 39, deductions: DEDUCTION_TABLES }).takeHome);
   });

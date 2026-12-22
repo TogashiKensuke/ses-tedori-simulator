@@ -63,8 +63,9 @@ function renderValues(view) {
 /** 改正前後の差分表。差は増えるとき「＋」、減るとき「−」を付ける */
 function renderReformRows(age) {
   const yen = (value) => `${formatYen(value)}／${formatYen(toMonthly(value))}`;
-  const signed = (value, monthly) =>
-    `${value > 0 ? '＋' : value < 0 ? '−' : ''}${formatYen(Math.abs(value))}／${value > 0 ? '＋' : value < 0 ? '−' : ''}${formatYen(Math.abs(monthly))}`;
+  const sign = (value) => (value > 0 ? '＋' : value < 0 ? '−' : '');
+  const signedYen = (value) => `${sign(value)}${formatYen(Math.abs(value))}`;
+  const signed = (value, monthly) => `${signedYen(value)}／${signedYen(monthly)}`;
   const rows = calcReformComparison({ age }).map((r) => {
     const tr = document.createElement('tr');
     const cells = [formatMan(r.salary), yen(r.preTakeHome), yen(r.postTakeHome), signed(r.diff, r.diffMonthly)];
