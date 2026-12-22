@@ -64,6 +64,39 @@ export const DEDUCTION_TABLES = {
 };
 
 /**
+ * 改正前（令和7年分）の控除の表。令和8年度税制改正の前後比較（REFORM_COMPARISON）にだけ使い、本体の計算には使わない。
+ * 形は DEDUCTION_TABLES と同じ。SPEC 4.1・4.2 の注記と SPEC 7. 節の旧期待値の表（test/calc.test.js が参照する）。
+ */
+export const PRE_REFORM_DEDUCTIONS = {
+  kyuyoKojo: [
+    { upTo: 1_900_000, rate: 0, add: 650_000 },
+    { upTo: 3_600_000, rate: 30, add: 80_000 },
+    { upTo: 6_600_000, rate: 20, add: 440_000 },
+    { upTo: 8_500_000, rate: 10, add: 1_100_000 },
+    { upTo: Infinity, rate: 0, add: 1_950_000 },
+  ],
+  kisoKojoShotokuzei: [
+    { upTo: 1_320_000, amount: 950_000 },
+    { upTo: 3_360_000, amount: 880_000 },
+    { upTo: 4_890_000, amount: 680_000 },
+    { upTo: 6_550_000, amount: 630_000 },
+    { upTo: 23_500_000, amount: 580_000 },
+    { upTo: 24_000_000, amount: 480_000 },
+    { upTo: 24_500_000, amount: 320_000 },
+    { upTo: 25_000_000, amount: 160_000 },
+    { upTo: Infinity, amount: 0 },
+  ],
+};
+
+/** 改正前後の手取り差分表の年収レンジ（円）と、制度の確認日 */
+export const REFORM_COMPARISON = {
+  salaryMin: 3_000_000,
+  salaryMax: 10_000_000,
+  salaryStep: 1_000_000,
+  confirmedOn: '2026年12月22日',
+};
+
+/**
  * 計算の年・年度の前提として画面に出す文（DEDUCTION_TABLES・料率と一緒に更新する。年度更新時は文中の年号もすべて書き換える）。
  * 住民税・国保は本来前年の所得にかかるが、SPEC 3. のとおり同じ年の所得で計算する。
  */

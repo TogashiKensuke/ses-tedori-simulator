@@ -441,3 +441,15 @@ ul.note {
 .sources li + li {
   margin-top: 4px;
 }
+
+/* ---- 改正前後の比較表（横スクロールで見せる） ---- */
+
+.reform-table thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.reform-table th,
+.reform-table td {
+  white-space: nowrap;
+}

@@ -15,36 +15,12 @@ import {
   calcKyuyoKojo,
   calcShotokuzei,
   calcKokuho,
+  calcReformComparison,
 } from '../src/js/calc.js';
-import { KOKUHO_DEFAULT, DEDUCTION_TABLES } from '../src/js/constants.js';
+import { KOKUHO_DEFAULT, DEDUCTION_TABLES, PRE_REFORM_DEDUCTIONS, REFORM_COMPARISON } from '../src/js/constants.js';
 import { toMonthly } from '../src/js/format.js';
 
 const EXPENSE_10_PERCENT = { mode: 'rate', value: 10 };
-
-/**
- * 改正前（令和7年度税制改正後）の給与所得控除・所得税の基礎控除の表。SPEC 4.1・4.2 の注記のとおり。
- * SPEC 7. 節の旧期待値はこの表で計算されている。本番の表（DEDUCTION_TABLES）とはつなげない。
- */
-const PRE_REFORM_DEDUCTIONS = {
-  kyuyoKojo: [
-    { upTo: 1_900_000, rate: 0, add: 650_000 },
-    { upTo: 3_600_000, rate: 30, add: 80_000 },
-    { upTo: 6_600_000, rate: 20, add: 440_000 },
-    { upTo: 8_500_000, rate: 10, add: 1_100_000 },
-    { upTo: Infinity, rate: 0, add: 1_950_000 },
-  ],
-  kisoKojoShotokuzei: [
-    { upTo: 1_320_000, amount: 950_000 },
-    { upTo: 3_360_000, amount: 880_000 },
-    { upTo: 4_890_000, amount: 680_000 },
-    { upTo: 6_550_000, amount: 630_000 },
-    { upTo: 23_500_000, amount: 580_000 },
-    { upTo: 24_000_000, amount: 480_000 },
-    { upTo: 24_500_000, amount: 320_000 },
-    { upTo: 25_000_000, amount: 160_000 },
-    { upTo: Infinity, amount: 0 },
-  ],
-};
 
 /** calc の各関数に渡して改正前の控除の表で計算させるオプション */
 const withPreReformDeductions = { deductions: PRE_REFORM_DEDUCTIONS };
@@ -317,5 +293,62 @@ describe('区分の境界・特殊な入力', () => {
     const opts = { expense: EXPENSE_10_PERCENT, age: 39, search: { min: 100_000, max: 300_500, step: 1_000 } };
     const target = calcFreelance({ monthlyPrice: 250_000, ...opts }).takeHome;
     assert.deepEqual(findBreakeven(target, opts), { status: 'found', monthlyPrice: 250_000, alwaysAboveFrom: 250_000 });
+  });
+});
+
+describe('課税最低限178万円の境界（給与収入のみ・他の所得なし・所得税のみ。住民税と社会保険料は含まない）', () => {
+  const incomeTaxOnly = (salary) => {
+    const shotoku = salary - calcKyuyoKojo(salary);
+    return calcShotokuzei(shotoku, 0);
+  };
+
+  test('給与収入178万円：課税所得0・所得税0', () => {
+    const r = incomeTaxOnly(1_780_000);
+    assert.equal(r.kisoKojo, 1_040_000);
+    assert.equal(r.kazeiShotoku, 0);
+    assert.equal(r.tax, 0);
+  });
+
+  test('178万円を超えると課税が始まる（課税所得は千円単位、所得税は百円単位で切り捨てるため額は段階的）', () => {
+    assert.equal(incomeTaxOnly(1_780_999).kazeiShotoku, 0);
+    assert.equal(incomeTaxOnly(1_781_000).kazeiShotoku, 1_000);
+    assert.equal(incomeTaxOnly(1_781_000).tax, 0);
+    assert.equal(incomeTaxOnly(1_782_000).kazeiShotoku, 2_000);
+    assert.equal(incomeTaxOnly(1_782_000).tax, 100);
+  });
+
+  test('改正前の表では課税最低限が低い（給与収入178万円でも課税される）', () => {
+    const r = calcShotokuzei(1_780_000 - calcKyuyoKojo(1_780_000, PRE_REFORM_DEDUCTIONS), 0, PRE_REFORM_DEDUCTIONS);
+    assert.ok(r.tax > 0);
+  });
+});
+
+describe('改正前後の手取り差分（calcReformComparison）', () => {
+  const rows = calcReformComparison({ age: 39 });
+
+  test('年収300万〜1,000万円を100万円刻みで8行', () => {
+    assert.deepEqual(
+      rows.map((r) => r.salary),
+      [3, 4, 5, 6, 7, 8, 9, 10].map((n) => n * 1_000_000),
+    );
+  });
+
+  test('改正前は改正前の表、改正後は本番の表の calcEmployee と一致し、差は 改正後−改正前', () => {
+    for (const row of rows) {
+      const pre = calcEmployee({ salary: row.salary, age: 39, deductions: PRE_REFORM_DEDUCTIONS });
+      const post = calcEmployee({ salary: row.salary, age: 39 });
+      assert.equal(row.preTakeHome, pre.takeHome);
+      assert.equal(row.postTakeHome, post.takeHome);
+      assert.equal(row.diff, post.takeHome - pre.takeHome);
+      assert.equal(row.diffMonthly, toMonthly(row.diff));
+    }
+  });
+
+  test('年収500万円・39歳：改正前は SPEC 7. 節の旧期待値 3,898,550円', () => {
+    assert.equal(rows.find((r) => r.salary === 5_000_000).preTakeHome, 3_898_550);
+  });
+
+  test('本番の計算は変わらない（改正後の手取りは既定の控除の表と一致）', () => {
+    assert.equal(rows[0].postTakeHome, calcEmployee({ salary: REFORM_COMPARISON.salaryMin, age: 39, deductions: DEDUCTION_TABLES }).takeHome);
   });
 });

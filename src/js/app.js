@@ -3,9 +3,9 @@
  * 入力値はこのブラウザの中だけで扱い、送信も保存もしない。
  * 入力の解釈と検証は inputs.js、結果の文は messages.js（どちらも DOM 非依存）に置いている。
  */
-import { calcEmployee, calcFreelance, findBreakeven } from './calc.js';
+import { calcEmployee, calcFreelance, findBreakeven, calcReformComparison } from './calc.js';
 import { KOKUHO_DEFAULT, SHAHO_CAP_NOTICE_SALARY } from './constants.js';
-import { formatYen, toMonthly } from './format.js';
+import { formatYen, formatMan, toMonthly } from './format.js';
 import { diffText, breakevenText } from './messages.js';
 import {
   EXPENSE_MODES,
@@ -60,6 +60,25 @@ function renderValues(view) {
   }
 }
 
+/** 改正前後の差分表。差は増えるとき「＋」、減るとき「−」を付ける */
+function renderReformRows(age) {
+  const yen = (value) => `${formatYen(value)}／${formatYen(toMonthly(value))}`;
+  const signed = (value, monthly) =>
+    `${value > 0 ? '＋' : value < 0 ? '−' : ''}${formatYen(Math.abs(value))}／${value > 0 ? '＋' : value < 0 ? '−' : ''}${formatYen(Math.abs(monthly))}`;
+  const rows = calcReformComparison({ age }).map((r) => {
+    const tr = document.createElement('tr');
+    const cells = [formatMan(r.salary), yen(r.preTakeHome), yen(r.postTakeHome), signed(r.diff, r.diffMonthly)];
+    cells.forEach((text, i) => {
+      const cell = document.createElement(i === 0 ? 'th' : 'td');
+      if (i === 0) cell.scope = 'row';
+      cell.textContent = text;
+      tr.append(cell);
+    });
+    return tr;
+  });
+  document.getElementById('reform-rows').replaceChildren(...rows);
+}
+
 function update() {
   const result = parseInputs(fieldValue);
   const { error } = result;
@@ -77,6 +96,7 @@ function update() {
   const breakeven = findBreakeven(employee.takeHome, input);
 
   renderValues(toView(employee, freelance));
+  renderReformRows(input.age);
   document.getElementById('diff').textContent = diffText(employee.takeHome, freelance.takeHome);
   document.getElementById('breakeven').textContent = breakevenText(breakeven);
   document.getElementById('breakeven-expense-note').hidden = input.expense.mode !== 'yen';
