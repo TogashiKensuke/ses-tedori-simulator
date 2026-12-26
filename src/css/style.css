@@ -8,7 +8,7 @@
   --color-surface: #ffffff;
   --color-surface-muted: #fbfcfd;
   --color-border: #d0d7de;
-  --color-accent: #0b5cad;
+  --color-accent: #0b5cad; /* 変えるときは、src/index.njk の theme-color と favicon、scripts/ogp-image.html（撮り直し）も合わせる */
 
   /* 会社員とフリーを見分けるための色。どちらも白背景上で十分なコントラストを確保する */
   --employee-fg: var(--color-accent);
