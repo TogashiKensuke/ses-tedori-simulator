@@ -55,8 +55,8 @@ gh run list --workflow monitor.yml --event schedule -L 3 --json status,conclusio
 | 状態 | 意味 | すること |
 |---|---|---|
 | `active` で、直近の実行が3日以内、結果が `success` | 正常 | なし |
-| `disabled_inactivity` | 動きが無くて自動で止まった | オーナーに知らせる。戻し方と、誰が戻すかは 4. 節 |
-| `disabled_manually` | 人が止めた | オーナーに知らせ、止めた理由を確かめる。理由が分かるまで戻さない |
+| `disabled_inactivity` | 動きが無くて自動で止まった | オーナーに知らせ、有効に戻してよいかを聞く。OKをもらってから 4. 節で戻す |
+| `disabled_manually` | 人が止めた | オーナーに知らせ、止めた理由を確かめる。理由が分かり、OKをもらうまで戻さない |
 | `active` だが、直近の実行が3日より前、または1件も無い | 有効なのに動いていない | オーナーに知らせ、原因を調べる。戻した直後なら 5. 節の手順3で見る |
 | `active` で、直近の実行が3日以内、結果が `success` 以外 | 監視の処理そのものが失敗している（サイトの異常とは別） | 実行のURLを添えてオーナーに知らせる |
 | 上のどれでもない、またはコマンドが失敗した | 確認できていない | 正常とはみなさず、「確認できなかった」とオーナーに知らせる |
@@ -67,9 +67,9 @@ gh run list --workflow monitor.yml --event schedule -L 3 --json status,conclusio
 
 ## 4. 戻し方
 
-誰が戻すか（botがオーナーに聞かずに戻してよいか）は、オーナーに確認中（2026-12-26 時点）。決まるまでは、知らせるところまでとする。決まったらここに書く。
+戻すのは「アクセス確認くん」。先にオーナーに知らせて、有効に戻してよいかを聞き、OKをもらってから戻す。聞かずに戻すことはしない（2026-12-26 オーナー決定）。聞くときは、戻した後の確認として手動で1回動かすこと（5. 節の手順2）も伝え、あわせてOKをもらう。
 
-戻すと、以後の定期実行の通知の宛先は戻した人に変わる（通知を有効にしている場合。[Notifications for workflow runs](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)）。誰が戻すかを決めるときに考えに入れる。
+戻すと、以後の定期実行の通知の宛先は戻した人に変わる（通知を有効にしている場合。[Notifications for workflow runs](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)）。
 
 ### GitHub の画面で戻す
 
