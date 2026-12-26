@@ -1,4 +1,4 @@
-# ses-tedori-simulator 機械ゲート（2026-12-22、開発自動化・経路A）
+# ses-tedori-simulator 機械ゲート
 # Eleventy。package-lock.json があるため npm ci を使う。
 
 name: gate

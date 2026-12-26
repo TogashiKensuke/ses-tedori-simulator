@@ -296,17 +296,24 @@ SPEC.md を改正後の内容にそろえた差分です（「任せる」との
 
 ## 本人作業リスト
 
+2026-12-26 に、公開中のサイトと GitHub の記録で確かめて、済んだものと残っているものに分けた（GitHub #12）。
+
+### 残っているもの
+
 - [ ] 更新した SPEC.md の内容の確認。とくに 7. 節の新しい期待値を1ケース以上照合する（例：会社員 39歳の所得税 91,000円）
 - [ ] 住民税への給与所得控除の特例（令和9・10年度分 74万円）を総務省の資料か地方税法附則で確認する
-- [ ] PR の作成・マージ（INSTRUCTIONS 7. のとおり対象外）
 - [ ] プライバシーポリシー本文が、このサブドメイン（ses-tedori.gatowostudio.com）と AdSense の cookie 利用を対象に含んでいるか確認する
 - [ ] AdSense 管理画面の「プライバシーとメッセージ」（EEA・UK 向けの同意画面）が、このサブドメインにも効いているか確認する
-- [ ] Netlify の初回連携：ビルドコマンド `npm run build`、公開ディレクトリ `_site`（netlify.toml に設定済み）
-- [ ] DNS 設定（`ses-tedori.gatowostudio.com`）
-- [ ] GA タグの設置（CSP を入れる場合は GA を許可する形で）
-- [ ] gatowostudio.com への掲載
-- [ ] 必要なら OGP 画像・meta の設定（公開 URL が決まってから）
+- [ ] 必要なら OGP 画像・meta の設定（公開中のページに `og:` の meta は無い。付けるかどうかも決まっていない）
 - [ ] 年度更新時（令和9年分・令和9年度）に確認すること：一覧と手順は `ANNUAL_UPDATE.md`（1月・4月・7月に Issue で届く）
+
+### 済んだもの
+
+- [x] PR の作成・マージ → PR #1 を 2026-12-07 にマージ
+- [x] Netlify の初回連携：ビルドコマンド `npm run build`、公開ディレクトリ `_site`（netlify.toml に設定済み） → 公開中のページが Netlify から配信され、main のビルド結果と同じ内容
+- [x] DNS 設定（`ses-tedori.gatowostudio.com`） → 公開 URL が応答200
+- [x] GA タグの設置（CSP を入れる場合は GA を許可する形で） → PR #2 で設置。公開中のページにタグがある（CSP は入れていない。計測の画面は見ていない）
+- [x] gatowostudio.com への掲載 → 作品一覧（https://gatowostudio.com/projects/ ）にリンクがある（トップページには無い）
 
 ## GitHub #3：令和8年度税制改正の前後比較表（2026-12-22）
 
@@ -551,3 +558,41 @@ PRのレビューを受けて、済んだ事項（bot側の設定、botの権限
 
 - 年度更新の知らせのジョブが GitHub 上の Node.js 24で動くことは、マージ後の定期実行で確かめる。
 - 検査は `npm ci --omit=optional` で依存を入れるが、`netlify.toml` には同じ指定が無い。版をそろえても、この差は残る。
+
+## GitHub #12：廃止した自動実装の説明を消し、作業リストを分ける（2026-12-26）
+
+### やったこと
+
+- `CLAUDE.md` から、廃止した自動実装の説明を消した。自動実装のときだけに限っていた決まりは、すべての作業に当てはまる「作業の決まり」にまとめた。文面は komameshi の PR #74 にそろえた。
+- `INSTRUCTIONS.md` から、PR を作らない、ブランチ名を固定する、という今と合わない決まりを消し、進め方は `CLAUDE.md` を見る形にした。完了条件と対象外の節は、初回の実装だけのものと分かるようにした。
+- `monitor.yml` と `gate.yml` の先頭のコメントから、廃止した仕組みの名前とラベルを消した。動きは変えていない。
+- 「本人作業リスト」を、残っているものと済んだものに分けた。
+
+### 確認したこと
+
+- `npm test` 71件 pass（追加なし。計算や判定を変えていないため）、`npm run build` 成功。
+- 公開中のページは、main のビルド結果と同じ内容（Netlify が末尾に足す1行を除く）。GA のタグとプライバシーポリシーへのリンクがある。OGP の指定は無い。
+- gatowostudio.com のサイトマップにある251ページを調べ、このサイトへのリンクは作品一覧（`/projects/`）だけにあった。
+
+### 参謀レビューと対応
+
+| 参謀 | 指摘 | 対応 |
+|---|---|---|
+| craftsman [MAJOR] | 実装の進め方の正本が、`CLAUDE.md` と `INSTRUCTIONS.md` で互いに食い違う | `CLAUDE.md` の一覧を直し、進め方の正本を「作業の決まり」にそろえた |
+| craftsman [MAJOR] | main への push やマージの決まりが2つの文書に重複する | `INSTRUCTIONS.md` は参照だけにした |
+| craftsman [MAJOR]・reviewer [MINOR] | `INSTRUCTIONS.md` の止まり方と、`RESULT.md` の書き先が一部だけ新しい | 止まり方を1か所にまとめ、初回より後の記録の書き先を足した |
+| devil [STRUCTURAL]・reviewer [MINOR]・craftsman [MINOR] | 初回の完了条件が、今の作業にも当てはまるように読める | 初回の実装の完了条件と明記し、条件は元の文のままにした |
+| devil [STRUCTURAL] | プライバシーポリシーの確認の対象に GA の cookie が無い | 項目はオーナーの決定どおりに残し、下の未確認事項に書いた |
+| reviewer [MINOR] | 説明文（`description`）は初回からあり、「OGP 画像・meta の設定」が済んだ根拠にならない | 1つの項目に戻し、残っているものに置いた |
+| reviewer [MINOR]・craftsman [MINOR]・devil [OBSERVATIONAL] | SPEC.md 10. 節に「Muse 側の担当」という古い分担が残る | Issue の範囲外のため残した |
+| craftsman [MINOR]・devil [OBSERVATIONAL] | ゲートの決まりの重複、Issue の無い作業の範囲、期待値そのものが誤りだったときの直し方、決まりの文書を変えるときのレビューの省略 | 文面を komameshi にそろえるため残した |
+
+再レビューで出た [MINOR]／[OBSERVATIONAL]（秘密情報を見つけたときに値を書かないこと、本人作業の書き先、`REVIEW.md` が初回の記録だと分かる書き方など）もすべて反映した。文言だけの直しのため、その後の再レビューは省略した。
+
+往復回数：2回（2回目で [CRITICAL]／[MAJOR]／[FUNDAMENTAL] なし）。
+
+### 未確認事項・仮決め
+
+- 画面の注記は AdSense の cookie だけに触れていて、GA の cookie には触れていない。プライバシーポリシーの本文には、AdSense と GA の両方の説明がある。対象は「当ブログ」「当サイト」とあり、サブドメインを含むとは書かれていない。
+- SPEC.md 10. 節の「GA タグ設置、DNS 設定、Netlify 連携・公開作業（Muse 側の担当）」は、どれも済んでいる。
+- AdSense の管理画面と GA の計測の画面は見ていない。
