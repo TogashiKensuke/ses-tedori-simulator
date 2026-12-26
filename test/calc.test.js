@@ -1,8 +1,8 @@
 /**
  * 計算（src/js/calc.js）のテスト。
  *
- * 1. 改正前の控除の表（PRE_REFORM_DEDUCTIONS）での検算：SPEC 7. 節末尾の「旧期待値」と1円単位で照合する。
- *    本番の控除の表に依存しない、計算の手順と端数処理の確認。
+ * 1. 改正前の控除の表（PRE_REFORM_DEDUCTIONS）と令和8年度分の住民税の税率での検算：SPEC 7. 節末尾の「旧期待値」と1円単位で照合する。
+ *    本番の控除の表と住民税の税率に依存しない、計算の手順と端数処理の確認。
  * 2. SPEC 7. 節の検算ケース：本番の控除の表（DEDUCTION_TABLES：令和8年度税制改正後）での値。
  * 実行：npm test
  */
@@ -14,6 +14,7 @@ import {
   findBreakeven,
   calcKyuyoKojo,
   calcShotokuzei,
+  calcJuminzei,
   calcKokuho,
   calcReformComparison,
 } from '../src/js/calc.js';
@@ -22,8 +23,11 @@ import { toMonthly } from '../src/js/format.js';
 
 const EXPENSE_10_PERCENT = { mode: 'rate', value: 10 };
 
-/** calc の各関数に渡して改正前の控除の表で計算させるオプション */
-const withPreReformDeductions = { deductions: PRE_REFORM_DEDUCTIONS };
+/** SPEC 7. 節の旧期待値を出したときの住民税（横浜市・令和8年度分）。年度更新でも変えない */
+const JUMINZEI_R8 = { shotokuwariRate: 10.025, kintowari: 5_200, shinrinKankyozei: 1_000 };
+
+/** calc の各関数に渡して、旧期待値を出したときの控除の表と住民税の税率で計算させるオプション */
+const withOldExpectationRules = { deductions: PRE_REFORM_DEDUCTIONS, juminzeiRates: JUMINZEI_R8 };
 
 function kokuhoAmounts(result) {
   return Object.fromEntries(result.kokuho.items.map((item) => [item.key, item.amount]));
@@ -33,9 +37,9 @@ function kokuhoItem(result, key) {
   return result.kokuho.items.find((item) => item.key === key);
 }
 
-describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）', () => {
+describe('旧期待値の条件（改正前の控除の表・令和8年度分の住民税）での検算（SPEC 7. 節）', () => {
   test('会社員 年収500万円・39歳（ケース1・2共通）', () => {
-    const e = calcEmployee({ salary: 5_000_000, age: 39, ...withPreReformDeductions });
+    const e = calcEmployee({ salary: 5_000_000, age: 39, ...withOldExpectationRules });
     assert.equal(e.kyuyoKojo, 1_440_000);
     assert.equal(e.kyuyoShotoku, 3_560_000);
     assert.deepEqual(e.shaho, { kenpo: 248_000, kaigo: 0, kosodate: 5_750, kosei: 457_500, koyo: 25_000, total: 736_250 });
@@ -49,7 +53,7 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
   });
 
   test('ケース1：フリー 単価60万円・経費率10%・39歳', () => {
-    const f = calcFreelance({ monthlyPrice: 600_000, expense: EXPENSE_10_PERCENT, age: 39, ...withPreReformDeductions });
+    const f = calcFreelance({ monthlyPrice: 600_000, expense: EXPENSE_10_PERCENT, age: 39, ...withOldExpectationRules });
     assert.equal(f.sales, 7_200_000);
     assert.equal(f.expenseAmount, 720_000);
     assert.equal(f.jigyoShotoku, 5_830_000);
@@ -63,11 +67,11 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
     assert.equal(f.jigyozei.tax, 179_000);
     assert.equal(f.takeHome, 4_515_680);
     assert.equal(toMonthly(f.takeHome), 376_307);
-    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 39, ...withPreReformDeductions }).takeHome, 617_130);
+    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 39, ...withOldExpectationRules }).takeHome, 617_130);
   });
 
   test('ケース2：フリー 単価70万円・経費率10%・39歳', () => {
-    const f = calcFreelance({ monthlyPrice: 700_000, expense: EXPENSE_10_PERCENT, age: 39, ...withPreReformDeductions });
+    const f = calcFreelance({ monthlyPrice: 700_000, expense: EXPENSE_10_PERCENT, age: 39, ...withOldExpectationRules });
     assert.equal(f.sales, 8_400_000);
     assert.equal(f.expenseAmount, 840_000);
     assert.equal(f.jigyoShotoku, 6_910_000);
@@ -81,11 +85,11 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
     assert.equal(f.jigyozei.tax, 233_000);
     assert.equal(f.takeHome, 5_117_950);
     assert.equal(toMonthly(f.takeHome), 426_496);
-    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 39, ...withPreReformDeductions }).takeHome, 1_219_400);
+    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 39, ...withOldExpectationRules }).takeHome, 1_219_400);
   });
 
   test('ケース3：会社員 年収500万円・45歳（介護保険あり）', () => {
-    const e = calcEmployee({ salary: 5_000_000, age: 45, ...withPreReformDeductions });
+    const e = calcEmployee({ salary: 5_000_000, age: 45, ...withOldExpectationRules });
     assert.equal(e.shaho.kaigo, 40_500);
     assert.equal(e.shaho.total, 776_750);
     assert.equal(e.shotokuzei.tax, 115_100);
@@ -95,7 +99,7 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
   });
 
   test('ケース3：フリー 単価80万円・経費率10%・45歳（国保の上限あり）', () => {
-    const f = calcFreelance({ monthlyPrice: 800_000, expense: EXPENSE_10_PERCENT, age: 45, ...withPreReformDeductions });
+    const f = calcFreelance({ monthlyPrice: 800_000, expense: EXPENSE_10_PERCENT, age: 45, ...withOldExpectationRules });
     assert.equal(f.sales, 9_600_000);
     assert.equal(f.expenseAmount, 960_000);
     assert.equal(f.jigyoShotoku, 7_990_000);
@@ -111,13 +115,13 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
     assert.equal(f.jigyozei.tax, 287_000);
     assert.equal(f.takeHome, 5_612_340);
     assert.equal(toMonthly(f.takeHome), 467_695);
-    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 45, ...withPreReformDeductions }).takeHome, 1_746_190);
+    assert.equal(f.takeHome - calcEmployee({ salary: 5_000_000, age: 45, ...withOldExpectationRules }).takeHome, 1_746_190);
   });
 
   test('分岐点：会社員 年収500万円・39歳／経費率10%・39歳 → 月単価49.8万円', () => {
     // 49.7万円の 3,893,470円は、国保を区分の端数を残して合計してから10円未満を切り捨てた場合にだけ一致する
-    const employee = calcEmployee({ salary: 5_000_000, age: 39, ...withPreReformDeductions });
-    const opts = { expense: EXPENSE_10_PERCENT, age: 39, ...withPreReformDeductions };
+    const employee = calcEmployee({ salary: 5_000_000, age: 39, ...withOldExpectationRules });
+    const opts = { expense: EXPENSE_10_PERCENT, age: 39, ...withOldExpectationRules };
     assert.equal(calcFreelance({ monthlyPrice: 497_000, ...opts }).takeHome, 3_893_470);
     assert.equal(calcFreelance({ monthlyPrice: 498_000, ...opts }).takeHome, 3_900_460);
     assert.deepEqual(findBreakeven(employee.takeHome, opts), {
@@ -125,6 +129,12 @@ describe('改正前の控除の表での検算（SPEC 7. 節の旧期待値）',
       monthlyPrice: 498_000,
       alwaysAboveFrom: 498_000,
     });
+  });
+
+  test('分岐点の探索にも、渡した住民税の税率を使う', () => {
+    // 本番の税率では手取りが数百円多く、49.7万円で届いてしまう目標額にする
+    const opts = { expense: EXPENSE_10_PERCENT, age: 39, ...withOldExpectationRules };
+    assert.equal(findBreakeven(3_893_470 + 1, opts).monthlyPrice, 498_000);
   });
 
 });
@@ -135,16 +145,17 @@ describe('SPEC 7. 節の検算ケース（令和8年度税制改正後の控除�
     assert.equal(e39.shotokuzei.kisoKojo, 1_040_000);
     assert.equal(e39.shotokuzei.kazeiShotoku, 1_783_000);
     assert.equal(e39.shotokuzei.tax, 91_000);
-    assert.equal(e39.juminzei.total, 246_000);
-    assert.equal(e39.takeHome, 3_926_750);
-    assert.equal(toMonthly(e39.takeHome), 327_229);
+    assert.equal(e39.juminzei.shotokuwari, 239_700);
+    assert.equal(e39.juminzei.total, 245_900);
+    assert.equal(e39.takeHome, 3_926_850);
+    assert.equal(toMonthly(e39.takeHome), 327_238);
 
     const e45 = calcEmployee({ salary: 5_000_000, age: 45 });
     assert.equal(e45.shaho.total, 776_750);
     assert.equal(e45.shotokuzei.tax, 88_900);
-    assert.equal(e45.juminzei.total, 242_000);
-    assert.equal(e45.takeHome, 3_892_350);
-    assert.equal(toMonthly(e45.takeHome), 324_363);
+    assert.equal(e45.juminzei.total, 241_900);
+    assert.equal(e45.takeHome, 3_892_450);
+    assert.equal(toMonthly(e45.takeHome), 324_371);
   });
 
   test('フリー 単価60／70／80万円・経費率10%', () => {
@@ -154,27 +165,30 @@ describe('SPEC 7. 節の検算ケース（令和8年度税制改正後の控除�
     const f60 = at(600_000, 39);
     assert.equal(f60.shotokuzei.kisoKojo, 670_000);
     assert.equal(f60.shotokuzei.tax, 437_200);
-    assert.equal(f60.takeHome, 4_523_880);
-    assert.equal(toMonthly(f60.takeHome), 376_990);
-    assert.equal(f60.takeHome - e39, 597_130);
+    assert.equal(f60.juminzei.total, 458_900);
+    assert.equal(f60.takeHome, 4_524_180);
+    assert.equal(toMonthly(f60.takeHome), 377_015);
+    assert.equal(f60.takeHome - e39, 597_330);
     const f70 = at(700_000, 39);
     assert.equal(f70.shotokuzei.kisoKojo, 620_000);
     assert.equal(f70.shotokuzei.tax, 643_100);
-    assert.equal(f70.takeHome, 5_126_050);
-    assert.equal(toMonthly(f70.takeHome), 427_171);
-    assert.equal(f70.takeHome - e39, 1_199_300);
+    assert.equal(f70.juminzei.total, 554_800);
+    assert.equal(f70.takeHome, 5_126_450);
+    assert.equal(toMonthly(f70.takeHome), 427_204);
+    assert.equal(f70.takeHome - e39, 1_199_600);
     const f80 = at(800_000, 45);
     assert.equal(f80.shotokuzei.tax, 804_200);
-    assert.equal(f80.takeHome, 5_620_540);
-    assert.equal(toMonthly(f80.takeHome), 468_378);
-    assert.equal(f80.takeHome - e45, 1_728_190);
+    assert.equal(f80.juminzei.total, 633_900);
+    assert.equal(f80.takeHome, 5_620_940);
+    assert.equal(toMonthly(f80.takeHome), 468_412);
+    assert.equal(f80.takeHome - e45, 1_728_490);
   });
 
   test('分岐点：会社員 年収500万円・39歳／経費率10%・39歳 → 月単価49.7万円', () => {
     const employee = calcEmployee({ salary: 5_000_000, age: 39 });
     const opts = { expense: EXPENSE_10_PERCENT, age: 39 };
-    assert.equal(calcFreelance({ monthlyPrice: 496_000, ...opts }).takeHome, 3_923_190);
-    assert.equal(calcFreelance({ monthlyPrice: 497_000, ...opts }).takeHome, 3_930_270);
+    assert.equal(calcFreelance({ monthlyPrice: 496_000, ...opts }).takeHome, 3_923_390);
+    assert.equal(calcFreelance({ monthlyPrice: 497_000, ...opts }).takeHome, 3_930_470);
     assert.deepEqual(findBreakeven(employee.takeHome, opts), {
       status: 'found',
       monthlyPrice: 497_000,
@@ -238,6 +252,17 @@ describe('区分の境界・特殊な入力', () => {
     assert.equal(e.shaho.total, 294_500);
     // 住民税の課税標準：給与所得 1,260,000 − 社保 294,500 − 430,000 ＝ 535,500 → 535,000
     assert.equal(e.juminzei.kazeiHyojun, 535_000);
+  });
+
+  test('住民税（令和9年度分）：課税標準300万円で所得割 300,500円、均等割 5,200円、森林環境税 1,000円', () => {
+    // 3,000,000 × 10.018% ＝ 300,540 → 百円未満切り捨て
+    assert.deepEqual(calcJuminzei(3_430_000, 0), {
+      kazeiHyojun: 3_000_000,
+      shotokuwari: 300_500,
+      kintowari: 5_200,
+      shinrinKankyozei: 1_000,
+      total: 306_700,
+    });
   });
 
   test('所得税の基礎控除の区分の境界（令和8年度改正後）', () => {
@@ -344,8 +369,9 @@ describe('改正前後の手取り差分（calcReformComparison）', () => {
     }
   });
 
-  test('年収500万円・39歳：改正前は SPEC 7. 節の旧期待値 3,898,550円', () => {
-    assert.equal(rows.find((r) => r.salary === 5_000_000).preTakeHome, 3_898_550);
+  test('年収500万円・39歳：改正前は 3,898,650円（控除の表だけを改正前にし、住民税の税率は本番と同じにする）', () => {
+    // SPEC 7. 節の旧期待値 3,898,550円（住民税 10.025%）より、住民税が100円少ない
+    assert.equal(rows.find((r) => r.salary === 5_000_000).preTakeHome, 3_898_650);
   });
 
   test('差は全行で正。500万・600万円は基礎控除の特例加算で大きく、それ以外は約8,200円（基礎控除の本則+4万円×税率20%×1.021）', () => {
@@ -355,7 +381,7 @@ describe('改正前後の手取り差分（calcReformComparison）', () => {
     assert.ok(rows.find((r) => r.salary === 6_000_000).diff > rows.find((r) => r.salary === 5_000_000).diff);
   });
 
-  test('年収500万円・39歳：改正後の手取りと差を固定（改正前 3,898,550円との差が正）', () => {
+  test('年収500万円・39歳：改正後の手取りと差を固定（改正前 3,898,650円との差が正）', () => {
     const r = rows.find((x) => x.salary === 5_000_000);
     assert.equal(r.postTakeHome - r.preTakeHome, r.diff);
     assert.ok(r.diff > 0);

@@ -47,6 +47,23 @@ test('比較表の注記の金額は SHAHO_CAP_NOTICE_SALARY から出す', asyn
   assert.ok(section.includes(capNotice(9_100_000)));
 });
 
+test('所得税・住民税・社会保険料・国民健康保険料が、それぞれどの年度の値かを画面に出す', async () => {
+  const html = await renderPage();
+  const notes = [
+    /<li>所得税は令和8年分（1〜12月）として/,
+    /<li>住民税は[^<]*給与所得控除（改正後）と県民税の税率・均等割は、公表されている令和9年度分の値です/,
+    /市民税の税率・均等割と森林環境税は、令和8年度分からの変更が公表されていないため/,
+    /<li>会社員の社会保険料と国民年金保険料は令和8年度の値で計算します/,
+    /<li>国民健康保険料も[^<]*公表されている令和8年度の料率で計算します/,
+  ];
+  for (const note of notes) assert.match(html, note);
+  // 免責文は、画面上部の要約とページ下部の両方に出る
+  const basis =
+    '所得税は令和8年分、住民税は令和9年度分の税制に基づく概算です（会社員の社会保険料と国民年金保険料は令和8年度、国民健康保険料は令和8年度の公表値を用いています）。';
+  assert.equal(html.split(basis).length - 1, 2);
+  assert.ok(html.includes('初期値は横浜市・令和8年度（被保険者1人）の値です'));
+});
+
 test('入力欄側の注記は、これまでどおり初期状態では隠しておく', async () => {
   assert.match(await renderPage(), /<p class="note" id="shaho-cap-note" hidden>/);
 });

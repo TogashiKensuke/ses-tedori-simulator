@@ -11,22 +11,25 @@
 
 /**
  * 計算の基準となる年・年度。年度更新時はここと、各定数の値・YEAR_BASIS_NOTES の本文を書き換える。
- * 住民税は同じ年の所得にかかる翌年度分として扱う（SPEC 3.）。料率は公表済みの年度の値を使う。
+ * 公表された値から順に替えるので、更新の時期が違うものは分けてある。
+ * 住民税は同じ年の所得にかかる翌年度分として扱う（SPEC 3.）。
  */
 const INCOME_TAX_YEAR = '令和8年分';
 const RESIDENT_TAX_YEAR = '令和9年度分';
-const RATES_YEAR = '令和8年度';
+/** 会社員の社会保険料（SHAHO_RATES）と国民年金保険料（KOKUNEN_MONTHLY） */
+const SHAHO_YEAR = '令和8年度';
+const KOKUHO_YEAR = '令和8年度';
 
 /** 免責文のうち、計算の基準となる年・年度を述べる文（SPEC 9. 節）。画面上部の要約とページ下部の免責文で共有する */
 export const TAX_BASIS_SENTENCE =
   `このシミュレーションは、所得税は${INCOME_TAX_YEAR}、住民税は${RESIDENT_TAX_YEAR}の税制に基づく概算です` +
-  `（住民税の税率・均等割、社会保険料・国民健康保険料は${RATES_YEAR}の公表値を用いています）。`;
+  `（会社員の社会保険料と国民年金保険料は${SHAHO_YEAR}、国民健康保険料は${KOKUHO_YEAR}の公表値を用いています）。`;
 
-/** 住民税・国民健康保険料の初期値に使っている自治体と年度 */
+/** 住民税と、国民健康保険料の初期値に使っている自治体 */
 export const MUNICIPALITY_LABEL = '横浜市';
 /** 協会けんぽの健康保険料率の都道府県 */
 export const PREFECTURE_LABEL = '神奈川県';
-export const KOKUHO_RATES_LABEL = `${MUNICIPALITY_LABEL}・${RATES_YEAR}`;
+export const KOKUHO_RATES_LABEL = `${MUNICIPALITY_LABEL}・${KOKUHO_YEAR}`;
 
 export const MONTHS_PER_YEAR = 12;
 
@@ -97,13 +100,15 @@ export const REFORM_COMPARISON = {
 };
 
 /**
- * 計算の年・年度の前提として画面に出す文（DEDUCTION_TABLES・料率と一緒に更新する。年度更新時は文中の年号もすべて書き換える）。
+ * 計算の年・年度の前提として画面に出す文（DEDUCTION_TABLES・料率と一緒に更新する）。
+ * *_YEAR の部分は定数に合わせて変わる。直接書いた年号・改正の名前・確認日は、年度更新のときに手で直す。
  * 住民税・国保は本来前年の所得にかかるが、SPEC 3. のとおり同じ年の所得で計算する。
  */
 export const YEAR_BASIS_NOTES = [
-  '所得税は令和8年分（1〜12月）として、令和8年度税制改正後の基礎控除・給与所得控除で計算します。',
-  '住民税は本来前年の所得にかかりますが、本ツールは同じ年（令和8年）の所得で計算します。給与所得控除は令和9年度分（改正後）の額、税率・均等割は令和9年度分が未公表のため令和8年度分の値を使っています。',
-  '社会保険料・国民健康保険料は令和8年度の料率で計算します（国民健康保険料も本来は前年の所得にかかりますが、令和9年度分の料率が未公表のため）。令和8年4月分から始まる子ども・子育て支援金も12か月分で計算しています。',
+  `所得税は${INCOME_TAX_YEAR}（1〜12月）として、令和8年度税制改正後の基礎控除・給与所得控除で計算します。`,
+  `住民税は本来前年の所得にかかりますが、本ツールは同じ年（令和8年）の所得で計算します。給与所得控除（改正後）と県民税の税率・均等割は、公表されている${RESIDENT_TAX_YEAR}の値です。市民税の税率・均等割と森林環境税は、令和8年度分からの変更が公表されていないため、同じ値を使っています（2026年12月26日確認）。`,
+  `会社員の社会保険料と国民年金保険料は${SHAHO_YEAR}の値で計算します。令和8年4月分から始まる子ども・子育て支援金も12か月分で計算しています。`,
+  `国民健康保険料も本来は前年の所得にかかりますが、公表されている${KOKUHO_YEAR}の料率で計算します。`,
 ];
 
 /** 4.2 住民税の基礎控除（2,400万円超の逓減は扱わず固定） */
@@ -144,9 +149,9 @@ export const SHOTOKUZEI_TABLE = [
 /** 復興特別所得税（%） */
 export const FUKKO_RATE = 2.1;
 
-/** 4.5 住民税（横浜市・令和8年度） */
+/** 4.5 住民税（横浜市・令和9年度分） */
 export const JUMINZEI = {
-  shotokuwariRate: 10.025, // 市民税 8% ＋ 県民税 2.025%（水源環境保全税の超過課税を含む）
+  shotokuwariRate: 10.018, // 市民税 8% ＋ 県民税 2.018%（水源環境保全税の超過課税を含む）
   kintowari: 5_200, // 市民税 3,900円 ＋ 県民税 1,300円
   shinrinKankyozei: 1_000, // 森林環境税（国税、住民税と併せて徴収）
 };
@@ -226,8 +231,13 @@ export const SOURCES = [
     url: 'https://jsite.mhlw.go.jp/akita-roudoukyoku/content/contents/002599678.pdf',
   },
   {
+    key: 'kenminzei',
+    label: '神奈川県「水源環境を保全・再生するための個人県民税の超過課税」（住民税のうち県民税の税率・均等割）',
+    url: 'https://www.pref.kanagawa.jp/zei/kenzei/a001/b001/002.html',
+  },
+  {
     key: 'juminzei',
-    label: '横浜市「特別徴収税額通知書裏面の計算方法等について（令和８年度分）」（住民税）',
+    label: '横浜市「特別徴収税額通知書裏面の計算方法等について（令和８年度分）」（住民税のうち市民税の税率・均等割と森林環境税）',
     url: 'https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/tokubetsuchoshu-keisan/zeituuR8.html',
   },
   // URL の「r7」は横浜市側のページ名のまま（令和8年度の料率が掲載されている。SPEC 4.8 で確認済み）

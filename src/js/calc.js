@@ -6,7 +6,8 @@
  *       kyuyoKojo は給与所得控除、kisoKojo は基礎控除。
  *
  * 控除の表（給与所得控除・所得税の基礎控除）は引数 deductions で差し替えられる（既定は DEDUCTION_TABLES）。
- * テストで改正前の表を渡し、SPEC 7. 節の旧期待値と照合するために使う。
+ * 住民税の税率・均等割は引数 juminzeiRates で差し替えられる（既定は JUMINZEI）。
+ * テストで改正前の表と当時の税率を渡し、SPEC 7. 節の旧期待値と照合するために使う。
  */
 import {
   DEDUCTION_TABLES,
@@ -72,10 +73,10 @@ export function calcShotokuzei(shotoku, shakaiHokenKojo, deductions = DEDUCTION_
 }
 
 /** 4.5 住民税（横浜市） */
-export function calcJuminzei(shotoku, shakaiHokenKojo) {
+export function calcJuminzei(shotoku, shakaiHokenKojo, juminzeiRates = JUMINZEI) {
   const kazeiHyojun = floorTo(Math.max(0, shotoku - shakaiHokenKojo - KISO_KOJO_JUMINZEI), 1_000); // 千円未満切り捨て
-  const shotokuwari = floorTo(applyRate(kazeiHyojun, JUMINZEI.shotokuwariRate), 100); // 百円未満切り捨て
-  const { kintowari, shinrinKankyozei } = JUMINZEI;
+  const shotokuwari = floorTo(applyRate(kazeiHyojun, juminzeiRates.shotokuwariRate), 100); // 百円未満切り捨て
+  const { kintowari, shinrinKankyozei } = juminzeiRates;
   return {
     kazeiHyojun,
     shotokuwari,
@@ -93,9 +94,9 @@ export function calcKyuyoKojo(salary, deductions = DEDUCTION_TABLES) {
 
 /**
  * 会社員の手取り（4.11 会社員）。
- * @param {{ salary: number, age: number, deductions?: object }} input salary は賞与込みの年収（円）
+ * @param {{ salary: number, age: number, deductions?: object, juminzeiRates?: object }} input salary は賞与込みの年収（円）
  */
-export function calcEmployee({ salary, age, deductions = DEDUCTION_TABLES }) {
+export function calcEmployee({ salary, age, deductions = DEDUCTION_TABLES, juminzeiRates = JUMINZEI }) {
   const kyuyoKojo = calcKyuyoKojo(salary, deductions);
   const kyuyoShotoku = Math.max(0, salary - kyuyoKojo);
 
@@ -107,7 +108,7 @@ export function calcEmployee({ salary, age, deductions = DEDUCTION_TABLES }) {
   shaho.total = Object.values(shaho).reduce((sum, amount) => sum + amount, 0);
 
   const shotokuzei = calcShotokuzei(kyuyoShotoku, shaho.total, deductions);
-  const juminzei = calcJuminzei(kyuyoShotoku, shaho.total);
+  const juminzei = calcJuminzei(kyuyoShotoku, shaho.total, juminzeiRates);
   const takeHome = salary - shaho.total - shotokuzei.tax - juminzei.total;
 
   return { salary, kyuyoKojo, kyuyoShotoku, shaho, shotokuzei, juminzei, takeHome };
@@ -157,10 +158,17 @@ export function calcExpense(sales, expense) {
 
 /**
  * フリー（個人事業主）の手取り（4.11 フリー）。
- * @param {{ monthlyPrice: number, expense: {mode: string, value: number}, age: number, kokuhoRates?: Array, deductions?: object }} input
+ * @param {{ monthlyPrice: number, expense: {mode: string, value: number}, age: number, kokuhoRates?: Array, deductions?: object, juminzeiRates?: object }} input
  *   monthlyPrice は税込の月額請求額（円）
  */
-export function calcFreelance({ monthlyPrice, expense, age, kokuhoRates = KOKUHO_DEFAULT, deductions = DEDUCTION_TABLES }) {
+export function calcFreelance({
+  monthlyPrice,
+  expense,
+  age,
+  kokuhoRates = KOKUHO_DEFAULT,
+  deductions = DEDUCTION_TABLES,
+  juminzeiRates = JUMINZEI,
+}) {
   const sales = monthlyPrice * MONTHS_PER_YEAR;
   const expenseAmount = calcExpense(sales, expense);
   const shotokuBeforeAoiro = sales - expenseAmount;
@@ -173,7 +181,7 @@ export function calcFreelance({ monthlyPrice, expense, age, kokuhoRates = KOKUHO
   const shakaiHokenKojo = kokuho.total + kokunen;
 
   const shotokuzei = calcShotokuzei(jigyoShotoku, shakaiHokenKojo, deductions);
-  const juminzei = calcJuminzei(jigyoShotoku, shakaiHokenKojo);
+  const juminzei = calcJuminzei(jigyoShotoku, shakaiHokenKojo, juminzeiRates);
   const jigyozei = calcKojinJigyozei(shotokuBeforeAoiro);
 
   const takeHome =
@@ -207,11 +215,18 @@ export function calcFreelance({ monthlyPrice, expense, age, kokuhoRates = KOKUHO
  */
 export function findBreakeven(
   targetTakeHome,
-  { expense, age, kokuhoRates = KOKUHO_DEFAULT, deductions = DEDUCTION_TABLES, search = BREAKEVEN_SEARCH },
+  {
+    expense,
+    age,
+    kokuhoRates = KOKUHO_DEFAULT,
+    deductions = DEDUCTION_TABLES,
+    juminzeiRates = JUMINZEI,
+    search = BREAKEVEN_SEARCH,
+  },
 ) {
   const { min, max, step } = search;
   const reaches = (price) =>
-    calcFreelance({ monthlyPrice: price, expense, age, kokuhoRates, deductions }).takeHome >= targetTakeHome;
+    calcFreelance({ monthlyPrice: price, expense, age, kokuhoRates, deductions, juminzeiRates }).takeHome >= targetTakeHome;
 
   let firstReach = null;
   for (let price = min; price <= max && firstReach === null; price += step) {
