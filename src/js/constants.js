@@ -1,7 +1,7 @@
 /**
  * 税率・料率・控除額の定数。計算の基準となる年・年度は下の *_YEAR 定数と YEAR_BASIS_NOTES を参照。
  *
- * 年度更新はこのファイルの値を差し替えるだけで済むようにしてある。
+ * 年度更新で替える値はこのファイルに集めてある。画面の文や SPEC.md も直すので、時期・公表元・手順は ANNUAL_UPDATE.md に従う。
  * 各値の根拠は SPEC.md 4. 節と、画面下部の出典リンク（SOURCES）を参照。
  *
  * 料率はすべて「%」で書く（例：4.96 は 4.96%）。小数第 RATE_DECIMALS 位まで使える（精度の扱いは calc.js の applyRate）。
@@ -154,7 +154,7 @@ export const JUMINZEI = {
 /** 4.6 青色申告特別控除（e-Tax 申告または優良な電子帳簿保存が前提） */
 export const AOIRO_KOJO = 650_000;
 
-/** 4.7 国民年金保険料の月額（令和8年度）。年度更新時はこの値だけ変える */
+/** 4.7 国民年金保険料の月額（令和8年度） */
 export const KOKUNEN_MONTHLY = 17_920;
 
 /** 国民年金の加入義務がある年齢。min 以上 max 以下 */
@@ -188,42 +188,51 @@ export const BREAKEVEN_SEARCH = {
   step: 1_000,
 };
 
-/** 9. 出典リンク */
+/** 9. 出典リンク。key は ANNUAL_UPDATE.md（年度更新の一覧）から `SOURCES:key` の形で参照する */
 export const SOURCES = [
   {
+    key: 'kisoKojo',
     label: '国税庁「令和８年度税制改正による所得税の基礎控除の引上げ等について」（所得税の基礎控除・給与所得控除）',
     url: 'https://www.nta.go.jp/users/gensen/2026kiso/index.htm',
   },
   {
+    key: 'nenmatsuChosei',
     label: '国税庁「令和８年分 年末調整のしかた」昨年と比べて変わった点（所得税の基礎控除・給与所得控除の表）',
     url: 'https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf',
   },
   {
+    key: 'juminzeiKaisei',
     label: '板橋区「住民税税制改正（令和9年度）」（住民税の給与所得控除。令和9年度分は全国共通の改正）',
     url: 'https://www.city.itabashi.tokyo.jp/tetsuduki/zei/shiryo/1066813.html',
   },
   {
+    key: 'juminzeiTokurei',
     label: '熊本市「令和8年度税制改正概要」（住民税の給与所得控除の令和9・10年度分の特例）',
     url: 'https://www.city.kumamoto.jp/kiji00373630/index.html',
   },
   {
+    key: 'kokunen',
     label: '日本年金機構「国民年金の保険料はいくらですか。」（国民年金保険料）',
     url: 'https://www.nenkin.go.jp/section/faq/kokunen/seido/hokenryo/seidosetsumei/20150331.html',
   },
   {
+    key: 'kenpo',
     label: '協会けんぽ「令和8年度の協会けんぽの保険料率は3月分（4月納付分）から改定されます」（健康保険・介護保険・子ども・子育て支援金の料率）',
     url: 'https://www.kyoukaikenpo.or.jp/about/business/insurance_rate/rate_prefectures/r08/index.html',
   },
   {
+    key: 'koyo',
     label: '厚生労働省「令和８（2026）年度 雇用保険料率のご案内」（雇用保険料率）',
     url: 'https://jsite.mhlw.go.jp/akita-roudoukyoku/content/contents/002599678.pdf',
   },
   {
+    key: 'juminzei',
     label: '横浜市「特別徴収税額通知書裏面の計算方法等について（令和８年度分）」（住民税）',
     url: 'https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/zeikin/y-shizei/kojin-shiminzei-kenminzei/tokubetsuchoshu-keisan/zeituuR8.html',
   },
   // URL の「r7」は横浜市側のページ名のまま（令和8年度の料率が掲載されている。SPEC 4.8 で確認済み）
   {
+    key: 'kokuho',
     label: '横浜市「令和8年度保険料率」（国民健康保険料）',
     url: 'https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/kokuho/hokenryo/r7hokennryouritu.html',
   },

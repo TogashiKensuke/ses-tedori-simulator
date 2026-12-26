@@ -3,6 +3,7 @@
 # - 異常があれば指紋つきでIssueを起票。同じ指紋のOpen Issueがあれば証拠を追記
 # - 正常に戻ったら回復コメントを付け、2回連続正常で自動クローズ
 # - 修正の起動はここでは行わない。claude-implement ラベルが付いたときだけ実装が回る
+# - 1月・4月・7月には、別のジョブで年度更新の確認のIssueを1件立てる（ANNUAL_UPDATE.md「知らせの仕組み」）
 # - force_fail 入力は起票経路の動作確認用（指定した検査を失敗扱いにする）
 # 置き換えポイント: CHECKS の検査定義（本番URL・期待ステータス・期待文言）
 
@@ -124,3 +125,23 @@ jobs:
             exit 1
           fi
           echo "monitor done"
+
+  # サイトの検査と互いに影響しないよう、ジョブを分ける
+  annual-update:
+    if: github.ref == 'refs/heads/main' # 作業中のブランチから手動で実行しても、公開前の一覧で知らせない
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      ASSIGNEE: ${{ github.repository_owner }} # 知らせに気づけるよう、担当者にする
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm の依存は使わないので npm ci はしない
+      - name: 年度更新の確認の知らせ
+        run: node scripts/notify-annual-update.js --create
