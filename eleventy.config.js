@@ -4,6 +4,7 @@ import { formatYen, formatMan } from './src/js/format.js';
 
 export default function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy('src/css');
+  eleventyConfig.addPassthroughCopy('src/img');
   eleventyConfig.addPassthroughCopy('src/js');
 
   // 料率・年齢・入力範囲などをテンプレートからも参照し、画面の文言と計算で値を二重管理しない

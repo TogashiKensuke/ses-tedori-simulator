@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!--
+  シェア用の画像 src/img/ogp.png の元。公開はしない。文や見た目を変えるときは、次の順に直す。
+    1. 画像の新しいファイル名を決め、このコメントの ogp.png と src/index.njk の og:image を書き換える（シェア先は、同じ URL だと前の画像を出し続けることがある）
+    2. ここを直して撮り直し、前の画像を消す（撮り忘れはテストでは見つからない）
+    3. 文を変えたら、src/index.njk の ogImageAlt も合わせる
+
+  撮り方（Windows の Chrome。書体の BIZ UDPGothic は Windows に入っている）。リポジトリのルートで、PowerShell から：
+    & "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot="$PWD\src\img\ogp.png" "$PWD\scripts\ogp-image.html"
+-->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>シェア用の画像の元</title>
+  <style>
+    :root { --color-accent: #0b5cad; } /* src/css/style.css の --color-accent と同じ値 */
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      padding: 70px 80px;
+      overflow: hidden;
+      border-top: 24px solid var(--color-accent);
+      background: #fff;
+      color: #1b2733;
+      font-family: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+    }
+    .question { margin-top: 30px; color: var(--color-accent); font-size: 72px; line-height: 1.35; }
+    .site-name { margin-top: 36px; font-size: 38px; line-height: 1.6; }
+    .notice { position: absolute; bottom: 46px; left: 80px; color: #4a5968; font-size: 26px; }
+    .mark {
+      position: absolute;
+      right: 80px;
+      bottom: 46px;
+      width: 110px;
+      height: 110px;
+      border-radius: 22px;
+      background: var(--color-accent);
+      color: #fff;
+      font-size: 64px;
+      font-weight: bold;
+      line-height: 110px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="question">フリーと会社員、<br>手取りが逆転する月単価は？</h1>
+  <p class="site-name">SES手取り比較シミュレーター</p>
+  <small class="notice">税制に基づく概算です。税務アドバイスではありません。</small>
+  <span class="mark">¥</span>
+</body>
+</html>
