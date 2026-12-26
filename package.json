@@ -4,6 +4,9 @@
   "private": true,
   "description": "SES単価と会社員年収の手取り比較シミュレーター",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "eleventy",
     "start": "eleventy --serve",

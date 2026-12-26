@@ -3,6 +3,7 @@
   publish = "_site"
 
 [build.environment]
+  # .github/workflows の node-version と package.json の engines も同じ版にそろえる
   NODE_VERSION = "24"
 
 # GA に影響しないセキュリティヘッダー。CSP は公開時に GA タグを入れるため、ここでは設定しない

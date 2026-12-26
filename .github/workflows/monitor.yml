@@ -140,7 +140,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24 # 本番のビルド（netlify.toml）と package.json の engines も同じ版にそろえる
 
       # npm の依存は使わないので npm ci はしない
       - name: 年度更新の確認の知らせ
