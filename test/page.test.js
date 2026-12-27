@@ -111,10 +111,11 @@ test('ポリシーに、対象のサイト・集める情報・目的・止め�
   assert.ok(policySection(html, 'サイトの配信（Netlify）'));
 });
 
-test('アクセス解析が自動で集めるものを、ポリシーで隠さない', async () => {
+test('アクセス解析に送られる操作と、自動検出をオフにしていることを、ポリシーに書いている', async () => {
   const html = await renderPolicy();
-  assert.match(policySection(html, '入力した値の扱い'), /最初に操作した欄の名前が送られます.*この機能は、入力欄の中も調べます/s);
-  assert.match(policySection(html, ANALYTICS), /<strong>自動検出<\/strong>/);
+  // 自動検出の設定は GA4 の管理画面にあり、ここでは2か所の説明がそろっていることだけを確かめる
+  assert.match(policySection(html, '入力した値の扱い'), /最初に操作した欄の名前が送られます.*自動で見つけて集める機能がありますが、このサイトではオフに設定しています/s);
+  assert.match(policySection(html, ANALYTICS), /<strong>自動検出<\/strong>：[^<]*機能は、オフに設定しています/);
 });
 
 test('テンプレートに書いた外部の読み込み先は、すべてポリシーに書いている', async () => {
