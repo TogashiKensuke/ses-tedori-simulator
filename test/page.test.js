@@ -1,16 +1,18 @@
 /**
- * 画面のテンプレート（src/index.njk）を Eleventy で組み立てた HTML のテスト。_site には書き出さない。
+ * 画面（src/index.njk）とプライバシーポリシー（src/privacy.njk）のテンプレートを Eleventy で組み立てた HTML のテスト。_site には書き出さない。
+ * ポリシーの説明と src/js のコードが合っているかも調べる。
  * 実行：npm test
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import Eleventy from '@11ty/eleventy';
 import configure from '../eleventy.config.js';
 import * as constants from '../src/js/constants.js';
 import { formatMan } from '../src/js/format.js';
 
-/** 画面を組み立てて HTML を返す。constantOverrides で constants の一部を差し替えられる */
-async function renderPage(constantOverrides = {}) {
+/** url のページを組み立てて HTML を返す。constantOverrides で constants の一部を差し替えられる */
+async function renderPage({ url = '/', constantOverrides = {} } = {}) {
   const eleventy = new Eleventy('src', '_site', {
     quietMode: true,
     configPath: false, // 設定ファイルは下の configure で読む（あとから constants を差し替えるため）
@@ -21,7 +23,9 @@ async function renderPage(constantOverrides = {}) {
     },
   });
   const pages = await eleventy.toJSON();
-  return pages.find((page) => page.url === '/').content;
+  const page = pages.find((candidate) => candidate.url === url);
+  assert.ok(page, `${url} のページがある`);
+  return page.content;
 }
 
 /** 税制改正の比較表の区画だけを取り出す */
@@ -43,7 +47,7 @@ test('税制改正の比較表に、手取りが低めに出る年収の注記�
 
 test('比較表の注記の金額は SHAHO_CAP_NOTICE_SALARY から出す', async () => {
   // 金額を直書きすると今の値では見分けられないため、別の値に差し替えて追従を確かめる
-  const section = reformSection(await renderPage({ SHAHO_CAP_NOTICE_SALARY: 9_100_000 }));
+  const section = reformSection(await renderPage({ constantOverrides: { SHAHO_CAP_NOTICE_SALARY: 9_100_000 } }));
   assert.ok(section.includes(capNotice(9_100_000)));
 });
 
@@ -66,4 +70,105 @@ test('所得税・住民税・社会保険料・国民健康保険料が、そ�
 
 test('入力欄側の注記は、これまでどおり初期状態では隠しておく', async () => {
   assert.match(await renderPage(), /<p class="note" id="shaho-cap-note" hidden>/);
+});
+
+const ANALYTICS = 'アクセス解析（Google アナリティクス）';
+const ADS = '広告（Google AdSense）';
+const renderPolicy = () => renderPage({ url: '/privacy.html' });
+
+/** ポリシーの、見出しが heading の節だけを取り出す */
+function policySection(html, heading) {
+  const section = html.split('<h2>').find((part) => part.startsWith(`${heading}</h2>`));
+  assert.ok(section, `「${heading}」の節がある`);
+  return section;
+}
+
+test('プライバシーポリシーへのリンクは、注記もフッターも、このサイト専用のページを指す', async () => {
+  const html = await renderPage();
+  const links = [...html.matchAll(/<a href="([^"]*)"[^>]*>プライバシーポリシー<\/a>/g)].map(([, href]) => href);
+  assert.deepEqual(links, ['privacy.html', 'privacy.html']);
+});
+
+test('入力欄の下の注記から、広告とアクセス解析の両方が Cookie を使うと分かる', async () => {
+  assert.match(
+    await renderPage(),
+    /<p class="note">このページでは、広告（Google AdSense）とアクセス解析（Google アナリティクス）を使っていて、どちらも Cookie を使います。/,
+  );
+});
+
+test('ポリシーに、対象のサイト・集める情報・目的・止める方法を書いている', async () => {
+  const html = await renderPolicy();
+  assert.ok(policySection(html, 'このポリシーの対象').includes('https://ses-tedori.gatowostudio.com/'));
+  for (const heading of [ANALYTICS, ADS]) {
+    const section = policySection(html, heading);
+    assert.ok(section.includes('Cookie'), `「${heading}」に Cookie の説明がある`);
+    for (const label of ['集める情報', '目的', '止める方法']) {
+      assert.ok(section.includes(`<li><strong>${label}</strong>：`), `「${heading}」に「${label}」がある`);
+    }
+  }
+  assert.ok(policySection(html, ANALYTICS).includes('https://tools.google.com/dlpage/gaoptout'));
+  assert.ok(policySection(html, ADS).includes('https://adssettings.google.com/'));
+  assert.ok(policySection(html, 'サイトの配信（Netlify）'));
+});
+
+test('アクセス解析が自動で集めるものを、ポリシーで隠さない', async () => {
+  const html = await renderPolicy();
+  assert.match(policySection(html, '入力した値の扱い'), /最初に操作した欄の名前が送られます.*この機能は、入力欄の中も調べます/s);
+  assert.match(policySection(html, ANALYTICS), /<strong>自動検出<\/strong>/);
+});
+
+test('テンプレートに書いた外部の読み込み先は、すべてポリシーに書いている', async () => {
+  const headingByHost = {
+    'pagead2.googlesyndication.com': ADS,
+    'www.googletagmanager.com': ANALYTICS,
+  };
+  const html = await renderPage();
+  const hosts = [...html.matchAll(/<(?:script|iframe|img|link)\b[^>]*?\b(?:src|href)="(?:https?:)?\/\/([^/"]+)/g)].map(([, host]) => host);
+  assert.deepEqual([...new Set(hosts)].sort(), Object.keys(headingByHost).sort(), '読み込み先が変わったら、ポリシーとこの表を直す');
+  const policy = await renderPolicy();
+  for (const heading of Object.values(headingByHost)) assert.ok(policySection(policy, heading));
+});
+
+test('ポリシーのページでは、広告もアクセス解析も読み込まない', async () => {
+  assert.doesNotMatch(await renderPolicy(), /<script\b/);
+});
+
+test('src/js に、入力値を送信・保存する処理が無い', () => {
+  const dir = new URL('../src/js/', import.meta.url);
+  for (const file of readdirSync(dir)) {
+    assert.doesNotMatch(
+      readFileSync(new URL(file, dir), 'utf8'),
+      /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|cookie|cookieStore|location|history|gtag|dataLayer)\b/,
+      `${file} に、送信か保存に使える機能がある。使うなら、src/privacy.njk の「入力した値の扱い」と合うか確かめる`,
+    );
+  }
+});
+
+test('入力欄は数値と選択だけで、氏名や連絡先を書ける欄が無い', async () => {
+  const html = await renderPage();
+  const types = [...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => tag.match(/\btype="([^"]*)"/)?.[1]);
+  assert.deepEqual([...new Set(types)].sort(), ['number', 'radio']);
+  assert.doesNotMatch(html, /<(?:textarea|select)\b|\bcontenteditable\b/);
+});
+
+test('画面に直接書いたスクリプトは、アクセス解析と広告の決まった形だけで、入力値を渡していない', async () => {
+  const html = await renderPage();
+  const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>(.*?)<\/script>/gs)].map(([, code]) => code.trim().split(/\s*\n\s*/));
+  assert.deepEqual(inline, [
+    [
+      'window.dataLayer = window.dataLayer || [];',
+      'function gtag(){dataLayer.push(arguments);}',
+      "gtag('js', new Date());",
+      "gtag('config', 'G-S2F7Z8LW2P');",
+    ],
+    ['(adsbygoogle = window.adsbygoogle || []).push({});'],
+  ], 'タグを変えたら、入力値を渡していないことと src/privacy.njk の説明を確かめて、ここも直す');
+  assert.doesNotMatch(html, /<[^>]*\son[a-z]+=/, 'oninput などの属性にも処理を書かない');
+});
+
+test('フォームは、ブラウザの標準の機能では送信されない', async () => {
+  const html = await renderPage();
+  assert.doesNotMatch(html, /<form\b[^>]*\baction=/);
+  // type が無いボタンは送信ボタンになる
+  for (const [button] of html.matchAll(/<button\b[^>]*>/g)) assert.match(button, /\btype="button"/);
 });
