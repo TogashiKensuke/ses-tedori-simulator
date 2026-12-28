@@ -51,6 +51,45 @@ test('比較表の注記の金額は SHAHO_CAP_NOTICE_SALARY から出す', asyn
   assert.ok(section.includes(capNotice(9_100_000)));
 });
 
+/** 比較表の説明（区画の最初の段落）だけを取り出す */
+function reformDescription(section) {
+  const description = section.match(/<p class="note">([^<]*)<\/p>/)?.[1];
+  assert.ok(description, '比較表の説明がある');
+  return description;
+}
+
+test('比較表の説明から、基礎控除の引上げは所得税だけに効き、表の差はすべて所得税の差だと分かり、下の注記とも食い違わない', async () => {
+  const section = reformSection(await renderPage());
+  const description = reformDescription(section);
+  assert.match(description, /基礎控除の引上げ（[^）]*）は、所得税だけに効きます。/);
+  assert.match(description, /の特例は所得税と住民税の両方に効きますが、対象は年収[^。]*以下です。/);
+  assert.match(description, /の手取りの差は、すべて基礎控除の引上げによる所得税（復興特別所得税を含む）の差です。住民税と社会保険料は変わりません。$/);
+  assert.match(section, /<li>個人住民税の基礎控除は[^<]*のまま据え置きです。[^<]*住民税には給与所得控除の最低保障額の特例（令和9年度分）だけが効きます。<\/li>/);
+});
+
+test('比較表の説明の金額は、控除の表と比較表の年収の範囲から出す', async () => {
+  // 金額を直書きすると今の値では見分けられないため、別の値に差し替えて追従を確かめる
+  const current = constants.DEDUCTION_TABLES;
+  const kisoKojoShotokuzei = current.kisoKojoShotokuzei
+    .with(0, { upTo: 5_010_000, amount: 1_110_000 })
+    .with(2, { ...current.kisoKojoShotokuzei[2], amount: 630_000 });
+  const kyuyoKojo = current.kyuyoKojo.with(0, { ...current.kyuyoKojo[0], upTo: 2_300_000, add: 750_000 });
+  const description = reformDescription(
+    reformSection(
+      await renderPage({
+        constantOverrides: {
+          DEDUCTION_TABLES: { kisoKojoShotokuzei, kyuyoKojo },
+          REFORM_COMPARISON: { ...constants.REFORM_COMPARISON, salaryMin: 4_000_000, salaryMax: 9_000_000 },
+        },
+      }),
+    ),
+  );
+  assert.ok(description.includes('（本則63万円に特例加算。合計所得金額501万円以下で合計111万円）'));
+  assert.ok(description.includes('最低保障額75万円の特例'));
+  assert.ok(description.includes('対象は年収230万円以下です。'));
+  assert.ok(description.includes('この表（年収400万円〜900万円）'));
+});
+
 test('所得税・住民税・社会保険料・国民健康保険料が、それぞれどの年度の値かを画面に出す', async () => {
   const html = await renderPage();
   const notes = [
