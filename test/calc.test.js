@@ -369,6 +369,16 @@ describe('改正前後の手取り差分（calcReformComparison）', () => {
     }
   });
 
+  test('給与所得控除と住民税は全行で変わらず、手取りの差はすべて所得税の差（比較表の説明文の根拠）', () => {
+    for (const { salary, diff } of rows) {
+      const pre = calcEmployee({ salary, age: 39, deductions: PRE_REFORM_DEDUCTIONS });
+      const post = calcEmployee({ salary, age: 39 });
+      assert.equal(post.kyuyoKojo, pre.kyuyoKojo);
+      assert.equal(post.juminzei.total, pre.juminzei.total);
+      assert.equal(diff, pre.shotokuzei.tax - post.shotokuzei.tax);
+    }
+  });
+
   test('年収500万円・39歳：改正前は 3,898,650円（控除の表だけを改正前にし、住民税の税率は本番と同じにする）', () => {
     // SPEC 7. 節の旧期待値 3,898,550円（住民税 10.025%）より、住民税が100円少ない
     assert.equal(rows.find((r) => r.salary === 5_000_000).preTakeHome, 3_898_650);
