@@ -8,6 +8,8 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
 {%- set kaigoAges = constants.KAIGO_AGE | ageRange -%}
 {#- 免責の共通部分。上部の要約とフッターの全文で同じ文を使う -#}
 {%- set adviceNotice = "税務アドバイスではありません。具体的な判断は税理士等の専門家にご相談ください。" -%}
+{#- 消費税の納税を計算に入れていないことで、結果がずれる向き。分岐点の下の注記と、ページ下部の「計算の前提」で使う。注記では「〜などにより」の後ろに続けるので、書き出しを変えるときは両方を読み直す -#}
+{%- set consumptionTaxDirection = "消費税を納める場合、フリーの手取りは実際より多めに、分岐点の月単価は実際より低めに出ます。" -%}
 {#- 外部のサービスを足す・外すときや、その設定を変えるときは、src/privacy.njk の説明も直す -#}
 {#- AdSense のパブリッシャー ID と広告ユニット（REVIEW.md 2.） -#}
 {%- set adClient = "ca-pub-3511287061760981" -%}
@@ -179,6 +181,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
         </div>
         <p class="summary__diff" id="diff">—</p>
         <p class="summary__breakeven" id="breakeven">—</p>
+        <p class="note">消費税の納税は計算に入れていません。インボイス発行事業者の登録や売上の規模などにより{{ consumptionTaxDirection }}表示された分岐点を上回る月単価でも、実際には会社員の手取りの方が多いことがあります。</p>
         <p class="note" id="shaho-cap-note" hidden>月給が高い場合（賞与なしなら年収{{ constants.SHAHO_CAP_NOTICE_SALARY | man }}超）、実際の厚生年金保険料（さらに高い年収では健康保険料なども）は標準報酬月額の上限で頭打ちになり、ここでの会社員の社会保険料（年収×料率）より少なくなります。その場合、会社員の手取りは実際より低めに、分岐点の月単価も実際より低めに出ます。</p>
         <p class="note" id="breakeven-expense-note" hidden>経費を年額で入れているため、分岐点は月単価が変わっても経費の年額が同じとして計算しています。</p>
 
@@ -300,7 +303,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
           <li>国民健康保険料は{{ constants.KOKUHO_RATES_LABEL }}の料率（被保険者1人）を初期値としています。「国保料率を書き換える」から自分の自治体の値に変えられます。</li>
           <li>住民税は{{ constants.MUNICIPALITY_LABEL }}の税率・均等割で計算します。調整控除は省略し、基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}で固定しています。</li>
           <li>年齢は{{ limits.age | ageRange }}が対象です。国民年金保険料は{{ constants.KOKUNEN_AGE | ageRange }}、介護保険料は{{ kaigoAges }}で計算します。</li>
-          <li>月単価は消費税込みの請求額として扱い、消費税の納税（インボイス制度を含む）は考慮していません。</li>
+          <li>月単価は消費税込みの請求額として扱い、消費税の納税（インボイス制度を含む）は考慮していません。{{ consumptionTaxDirection }}</li>
           {%- for note in constants.YEAR_BASIS_NOTES %}
           <li>{{ note }}</li>
           {%- endfor %}

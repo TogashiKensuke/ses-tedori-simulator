@@ -72,6 +72,22 @@ test('入力欄側の注記は、これまでどおり初期状態では隠し�
   assert.match(await renderPage(), /<p class="note" id="shaho-cap-note" hidden>/);
 });
 
+test('消費税の納税が入っていないことと、ずれる向きを、分岐点のすぐ下と計算の前提の両方に常に出す', async () => {
+  const html = await renderPage();
+  const direction = '消費税を納める場合、フリーの手取りは実際より多めに、分岐点の月単価は実際より低めに出ます。';
+  // 属性なしの p に限り、hidden や、app.js が切り替えに使う id が付いていないことも確かめる
+  const note = html.match(/<p class="summary__breakeven" id="breakeven">[^<]*<\/p>\s*<p class="note">([^<]*)<\/p>/)?.[1];
+  assert.ok(note, '分岐点のすぐ下に、常に出る注記がある');
+  assert.ok(note.startsWith('消費税の納税は計算に入れていません。'));
+  assert.ok(note.includes(`インボイス発行事業者の登録や売上の規模などにより${direction}`));
+  assert.ok(note.endsWith('表示された分岐点を上回る月単価でも、実際には会社員の手取りの方が多いことがあります。'));
+
+  const assumption = html.match(/<li>(月単価は消費税込みの請求額として扱い、[^<]*)<\/li>/)?.[1];
+  assert.ok(assumption, '計算の前提に消費税の項目がある');
+  assert.ok(assumption.includes('消費税の納税（インボイス制度を含む）は考慮していません。'));
+  assert.ok(assumption.endsWith(direction));
+});
+
 const ANALYTICS = 'アクセス解析（Google アナリティクス）';
 const ADS = '広告（Google AdSense）';
 const renderPolicy = () => renderPage({ url: '/privacy.html' });
