@@ -5,8 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcFreelance } from '../src/js/calc.js';
-import { formatYen } from '../src/js/format.js';
+import { calcFreelance, calcReformComparison } from '../src/js/calc.js';
+import { formatMan, formatYen, toMonthly } from '../src/js/format.js';
 import { EXPENSE_MODES, kokuhoFieldName, parseInputs } from '../src/js/inputs.js';
 import { defaultFieldValues } from '../test-helpers/default-field-values.js';
 
@@ -18,7 +18,7 @@ function eventFrom(type, target) {
 class FakeElement extends EventTarget {
   constructor(props = {}) {
     super();
-    Object.assign(this, { textContent: '', hidden: false, dataset: {}, attributes: {} }, props);
+    Object.assign(this, { textContent: '', hidden: false, dataset: {}, attributes: {}, children: [] }, props);
   }
   setAttribute(name, value) {
     this.attributes[name] = value;
@@ -26,8 +26,12 @@ class FakeElement extends EventTarget {
   removeAttribute(name) {
     delete this.attributes[name];
   }
-  append() {}
-  replaceChildren() {}
+  append(...children) {
+    this.children.push(...children);
+  }
+  replaceChildren(...children) {
+    this.children = children;
+  }
 }
 
 /** 初期値の画面をまねた DOM を globalThis に置く */
@@ -258,4 +262,30 @@ test('国保の料率が初期値のままでも、利用者が開いた詳細�
   page.drawFrame();
   page.finishLoading();
   assert.equal(page.kokuhoDetails.open, true);
+});
+
+test('改正前後の比較表の行は、縦に積んでも金額との対応が分かるよう、どの欄にも見出しと役割が付いている', async () => {
+  const page = await openPage();
+  const rows = page.byId['reform-rows'].children;
+  const expected = calcReformComparison({ age: Number(page.elements.age.value) });
+  assert.equal(rows.length, expected.length);
+  rows.forEach((row, i) => {
+    assert.equal(row.attributes.role, 'row');
+    assert.deepEqual(
+      row.children.map((cell) => [cell.attributes.role, cell.dataset.label]),
+      [['rowheader', '年収'], ['cell', '改正前'], ['cell', '改正後'], ['cell', '差（年額／月額）']],
+    );
+    const { salary, preTakeHome, postTakeHome, diff, diffMonthly } = expected[i];
+    assert.ok(diff > 0 && diffMonthly > 0, '今の表では、どの年収でも手取りが増える');
+    assert.deepEqual(
+      row.children.map((cell) => cell.textContent),
+      [
+        formatMan(salary),
+        `${formatYen(preTakeHome)}／${formatYen(toMonthly(preTakeHome))}`,
+        `${formatYen(postTakeHome)}／${formatYen(toMonthly(postTakeHome))}`,
+        `＋${formatYen(diff)}／＋${formatYen(diffMonthly)}`,
+      ],
+    );
+    assert.deepEqual(row.children.map((cell) => cell.className === 'reform-table__diff'), [false, false, false, true]);
+  });
 });
