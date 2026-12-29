@@ -10,6 +10,7 @@ import { diffText, breakevenText } from './messages.js';
 import {
   EXPENSE_MODES,
   KOKUHO_FIELDS,
+  changedKokuhoNames,
   kokuhoFieldName,
   namesShowingError,
   parseInputs,
@@ -22,6 +23,7 @@ import {
 const form = document.getElementById('inputs');
 const errorEl = document.getElementById('input-error');
 const resultsEl = document.getElementById('results');
+const kokuhoDetailsEl = document.getElementById('kokuho-override');
 
 /** 今の入力の間違い（name → エラー文）と、そのうち欄のすぐ下に文を出している欄の name */
 let fieldErrors = new Map();
@@ -32,6 +34,11 @@ const usedValues = new Map();
 
 function fieldValue(name) {
   return form.elements[name]?.value ?? '';
+}
+
+/** 直近の update() の後に、欄の値が変わったか。初回の update() の前は、どの欄も変わった扱いになる */
+function changedSinceUpdate(name) {
+  return fieldValue(name) !== usedValues.get(name);
 }
 
 /** data-out="employee.shaho.kenpo" のようなパスで表示用の値を引く */
@@ -113,7 +120,33 @@ function readAndRecord(name) {
   return value;
 }
 
+/**
+ * ブラウザが復元した国保の料率が初期値と違えば、詳細設定を開く。usedValues を書き換える前に呼ぶ。
+ * 直近の計算から変わった欄だけを見るので、利用者が閉じた後にほかの欄へ入力しても開かない
+ * （国保の欄に入力している間は、もともと開いている）。
+ * 初回はすべての欄を見るので、このファイルの実行より前に復元されていた場合も開く。
+ */
+function openKokuhoIfRestored() {
+  if (changedKokuhoNames(fieldValue).some(changedSinceUpdate)) kokuhoDetailsEl.open = true;
+}
+
+/**
+ * 国保の料率が初期値と違えば詳細設定を開き、初期値のままなら閉じる。
+ * ページが丸ごと残っていた（bfcache）ときは、開閉も離れたときのままなので、読み込み直されたときとそろえるために使う。
+ */
+function syncKokuhoDetails() {
+  const open = changedKokuhoNames(fieldValue).length > 0;
+  if (kokuhoDetailsEl.open === open) return;
+  kokuhoDetailsEl.open = open;
+  // Firefox では、戻った直後に高さが変わると、少し後にページの先頭近くまで飛ぶことがある（2026-12 に Firefox 140 で確認）。
+  // 今の位置を指定し直すと防げるが、同じ位置への指定だけでは効かないため、1px 動かしてから戻す。
+  const { scrollX, scrollY } = window;
+  window.scrollTo(scrollX, scrollY - 1);
+  window.scrollTo(scrollX, scrollY);
+}
+
 function update() {
+  openKokuhoIfRestored();
   syncExpenseUi(); // 復元された直後に別の欄へ入力されても単位が合うよう、切り替えのときだけでなく毎回合わせる
   const result = parseInputs(readAndRecord);
   const { error } = result;
@@ -212,17 +245,21 @@ function syncWithFields() {
  * Chromium ではこのファイルの実行より後になるため、復元されていたら計算し直す。
  * 復元は遅くても pageshow までに済むが、pageshow は広告などの読み込みが終わるまで来ない。
  * 最初の描画より後に復元されることも多く、1回の確認では足りないので、読み込みが終わるまで描画のたびに確かめる。
+ * ページが丸ごと残っていた（bfcache）ときは、詳細設定の開閉も合わせる。
  */
 function setupSyncOnRestore() {
   const syncIfRestored = () => {
-    if ([...usedValues].some(([name, value]) => fieldValue(name) !== value)) syncWithFields();
+    if ([...usedValues.keys()].some(changedSinceUpdate)) syncWithFields();
   };
   const checkEachFrame = () => {
     syncIfRestored();
     if (document.readyState !== 'complete') requestAnimationFrame(checkEachFrame);
   };
   requestAnimationFrame(checkEachFrame);
-  window.addEventListener('pageshow', syncIfRestored);
+  window.addEventListener('pageshow', (event) => {
+    syncIfRestored();
+    if (event.persisted) syncKokuhoDetails();
+  });
 }
 
 form.addEventListener('input', (event) => {

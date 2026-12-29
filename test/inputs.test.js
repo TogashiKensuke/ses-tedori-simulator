@@ -11,6 +11,7 @@ import {
   parseInputs,
   convertExpenseValue,
   kokuhoFieldName,
+  changedKokuhoNames,
   namesShowingError,
   resolveExpenseMode,
   stepOf,
@@ -175,4 +176,14 @@ test('入力欄の step', () => {
   assert.equal(stepOf(INPUT_LIMITS.monthlyPrice), 0.1);
   assert.equal(stepOf(INPUT_LIMITS.salary), 1);
   assert.equal(stepOf(INPUT_LIMITS.kokuhoRate), 0.001);
+});
+
+test('初期値と違う国保の欄だけを返す。空欄と範囲の外も含み、書き方だけの違いは含まない', () => {
+  const changed = (overrides) => changedKokuhoNames(formWith(overrides));
+  const rate = kokuhoFieldName('iryo', 'rate');
+  const perCapita = kokuhoFieldName('shien', 'perCapita');
+  const cap = kokuhoFieldName('kaigo', 'cap');
+  assert.deepEqual(changed({}), []);
+  assert.deepEqual(changed({ salary: '600', [rate]: `0${defaultFieldValues()[rate]}` }), []); // 先頭の0だけが違う
+  assert.deepEqual(changed({ [rate]: '', [perCapita]: '-1', [cap]: '0' }), [rate, perCapita, cap]);
 });
