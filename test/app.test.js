@@ -1,6 +1,6 @@
 /**
- * 画面の処理（src/js/app.js）が、ブラウザが復元した入力値に結果を合わせるかのテスト。
- * app.js が使う分だけをまねた DOM で動かす。復元の時期はブラウザごとに違い、ここでは Chromium と同じ「app.js の実行より後」を再現する。
+ * 画面の処理（src/js/app.js）が、ブラウザが復元した入力値に、結果と詳細設定の開閉を合わせるかのテスト。
+ * app.js が使う分だけをまねた DOM で動かす。復元の時期はブラウザごとに違い、app.js の実行より後（Chromium）を restore()、前（Firefox と WebKit）を openPage の引数で再現する。
  * 実行：npm test
  */
 import { test } from 'node:test';
@@ -40,9 +40,17 @@ function installFakeDom() {
   );
   const form = new FakeElement({ elements, querySelectorAll: () => Object.values(errorEls) });
   const takeHomeEl = new FakeElement({ dataset: { out: 'freelance.takeHome' } });
-  const byId = { inputs: form };
+  const kokuhoDetails = new FakeElement({ open: false });
+  const byId = { inputs: form, 'kokuho-override': kokuhoDetails };
 
-  globalThis.window = new EventTarget();
+  globalThis.window = Object.assign(new EventTarget(), {
+    scrollX: 0,
+    scrollY: 0,
+    scrollCalls: [],
+    scrollTo(x, y) {
+      this.scrollCalls.push([x, y]);
+    },
+  });
   globalThis.document = Object.assign(new EventTarget(), {
     readyState: 'interactive',
     activeElement: null,
@@ -50,25 +58,30 @@ function installFakeDom() {
     querySelectorAll: () => [takeHomeEl],
     createElement: () => new FakeElement(),
   });
-  return { byId, elements, errorEls, form, takeHomeEl };
+  return { byId, elements, errorEls, form, kokuhoDetails, takeHomeEl };
 }
 
 let openCount = 0;
 
-/** 初期値の画面で app.js を動かす。返すオブジェクトの関数で、復元・入力・描画・読み込みの終わりを起こす */
-async function openPage() {
+/**
+ * 初期値の画面で app.js を動かす。返すオブジェクトの関数で、復元・入力・描画・読み込みの終わりを起こす。
+ * restoredEarly は、app.js の実行より前に復元されていた値（Firefox と WebKit の動き）。
+ */
+async function openPage(restoredEarly = {}) {
   const dom = installFakeDom();
   const { elements, form } = dom;
+  /** ブラウザの復元と同じく、イベントを出さずに値だけを変える */
+  const restore = (values) => {
+    for (const [name, value] of Object.entries(values)) elements[name].value = value;
+  };
+  restore(restoredEarly);
   let frames = [];
   globalThis.requestAnimationFrame = (callback) => frames.push(callback);
   await import(`../src/js/app.js?open=${(openCount += 1)}`); // 毎回、読み込み直しから始める
 
   return {
     ...dom,
-    /** ブラウザの復元と同じく、イベントを出さずに値だけを変える */
-    restore(values) {
-      for (const [name, value] of Object.entries(values)) elements[name].value = value;
-    },
+    restore,
     /** 欄にフォーカスを置いて打つ */
     type(name, value) {
       document.activeElement = elements[name];
@@ -86,6 +99,10 @@ async function openPage() {
       frames = [];
       for (const callback of callbacks) callback();
     },
+    /** ほかのページから、丸ごと残っていたこのページへ戻る（bfcache） */
+    returnFromBfcache() {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    },
     finishLoading() {
       document.readyState = 'complete';
       window.dispatchEvent(new Event('pageshow'));
@@ -95,11 +112,13 @@ async function openPage() {
   };
 }
 
+const KOKUHO_RATE = kokuhoFieldName('iryo', 'rate');
+
 const RESTORED = {
   monthlyPrice: '100',
   expenseMode: 'yen',
   expenseValue: '2000000',
-  [kokuhoFieldName('iryo', 'rate')]: '5',
+  [KOKUHO_RATE]: '5',
 };
 
 /** 初期値の結果が出ている画面で RESTORED を復元し、happen の後に結果と経費の欄が合っていることを確かめる */
@@ -170,4 +189,73 @@ test('読み込みの途中で経費の入力方法を切り替えても、描�
   page.finishLoading();
   assert.equal(page.elements.expenseValue.value, '840000'); // 70万円 × 12か月 × 10%
   assert.equal(page.byId['expense-unit'].textContent, EXPENSE_MODES.yen.unit);
+});
+
+test('app.js の実行より前に国保の料率が復元されていれば、詳細設定を開く', async () => {
+  const page = await openPage({ [KOKUHO_RATE]: '5' });
+  assert.equal(page.kokuhoDetails.open, true);
+});
+
+test('app.js の実行より後に国保の料率が復元されたら、範囲の外の値や空欄でも、詳細設定を開く', async () => {
+  for (const value of ['5', '500', '']) {
+    const page = await openPage();
+    page.restore({ [KOKUHO_RATE]: value });
+    page.drawFrame();
+    assert.equal(page.kokuhoDetails.open, true, `値「${value}」`);
+  }
+});
+
+test('国保の料率が復元された直後に、確かめるより先に別の欄へ入力されても、詳細設定を開く', async () => {
+  const page = await openPage();
+  page.restore({ [KOKUHO_RATE]: '5' });
+  page.type('salary', '600');
+  assert.equal(page.kokuhoDetails.open, true);
+});
+
+test('国保の料率が初期値のままなら、初めて開いたときも、ほかの欄が復元されたときも、詳細設定を開かない', async () => {
+  const page = await openPage();
+  assert.equal(page.kokuhoDetails.open, false);
+  page.restore({ salary: '600' });
+  page.finishLoading();
+  assert.equal(page.kokuhoDetails.open, false);
+});
+
+test('丸ごと残っていたページへ戻ったとき、国保の料率が初期値と違えば詳細設定を開き、初期値のままなら閉じる', async () => {
+  const page = await openPage();
+  page.finishLoading();
+  page.type(KOKUHO_RATE, '5');
+  page.kokuhoDetails.open = false;
+  window.scrollY = 1200;
+  page.returnFromBfcache();
+  assert.equal(page.kokuhoDetails.open, true);
+  // 同じ位置への指定だけでは Firefox で効かないため、1px 動かしてから戻す
+  assert.deepEqual(window.scrollCalls, [[0, 1199], [0, 1200]]);
+
+  page.returnFromBfcache();
+  assert.equal(window.scrollCalls.length, 2, '開閉が変わらなければ、位置を指定し直さない');
+
+  page.byId['kokuho-reset'].dispatchEvent(new Event('click'));
+  page.returnFromBfcache();
+  assert.equal(page.kokuhoDetails.open, false);
+});
+
+test('利用者が閉じた詳細設定は、ほかの欄へ入力しても、読み込みが終わっても開かない', async () => {
+  const page = await openPage();
+  page.restore({ [KOKUHO_RATE]: '5' });
+  page.drawFrame();
+  page.kokuhoDetails.open = false;
+  page.type('salary', '600');
+  page.chooseExpenseMode('yen');
+  page.drawFrame();
+  page.finishLoading();
+  assert.equal(page.kokuhoDetails.open, false);
+});
+
+test('国保の料率が初期値のままでも、利用者が開いた詳細設定は、使っている途中に閉じない', async () => {
+  const page = await openPage();
+  page.kokuhoDetails.open = true;
+  page.type('salary', '600');
+  page.drawFrame();
+  page.finishLoading();
+  assert.equal(page.kokuhoDetails.open, true);
 });

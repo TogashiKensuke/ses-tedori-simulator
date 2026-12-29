@@ -183,6 +183,18 @@ export function parseInputs(get) {
 }
 
 /**
+ * 初期値と違う値が入っている国保の欄の name。空欄や範囲外の値も、違う値として扱う。
+ * @param {(name: string) => string} get name 属性から入力欄の文字列を返す関数
+ */
+export function changedKokuhoNames(get) {
+  return KOKUHO_DEFAULT.flatMap((r) =>
+    KOKUHO_FIELDS.filter(({ field }) => parseNumber(get(kokuhoFieldName(r.key, field))) !== r[field]).map(
+      ({ field }) => kokuhoFieldName(r.key, field),
+    ),
+  );
+}
+
+/**
  * 欄のすぐ下にエラー文を出す欄の name。
  * 打っている途中の欄には新しく出さないため、新しく出すのは revealNames（離れた欄など）だけにする。
  * 一度出した欄（shownNames）は、正しい値になるまで出し続ける。

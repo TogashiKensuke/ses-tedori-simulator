@@ -221,6 +221,14 @@ test('数値の入力欄はどれも、すぐ下のエラー文と結び付い�
   }
 });
 
+test('国保の詳細設定は、app.js が開閉に使う id が付き、国保の欄をすべて含み、初期状態では閉じている', async () => {
+  const html = await renderPage();
+  const details = html.match(/<details [^>]*id="kokuho-override"[^>]*>.*?<\/details>/s)?.[0];
+  assert.ok(details, 'id="kokuho-override" の詳細設定がある');
+  assert.doesNotMatch(details.match(/^<details [^>]*>/)[0], /\sopen\b/);
+  assert.equal(details.match(/<input\b[^>]*\bname="kokuho-/g).length, 12, '4区分×3項目');
+});
+
 test('画面に直接書いたスクリプトは、アクセス解析と広告の決まった形だけで、入力値を渡していない', async () => {
   const html = await renderPage();
   const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>(.*?)<\/script>/gs)].map(([, code]) => code.trim().split(/\s*\n\s*/));
