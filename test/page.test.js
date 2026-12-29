@@ -207,6 +207,20 @@ test('入力欄は数値と選択だけで、氏名や連絡先を書ける欄�
   assert.doesNotMatch(html, /<(?:textarea|select)\b|\bcontenteditable\b/);
 });
 
+test('数値の入力欄はどれも、すぐ下のエラー文と結び付いていて、エラー文は初期状態では隠れている', async () => {
+  const html = await renderPage();
+  // 欄から次の欄までの間に、その欄のエラー文がちょうど1つあること
+  const parts = html.split(/(?=<input\b[^>]*\btype="number")/).slice(1);
+  assert.equal(parts.length, 16, '4つの欄と、国保の4区分×3項目');
+  for (const part of parts) {
+    const input = part.match(/^<input\b[^>]*>/)[0];
+    const name = input.match(/\bname="([^"]*)"/)[1];
+    assert.ok(input.includes(`aria-describedby="${name}-error"`), name);
+    const errors = part.match(/<p class="field__error"[^>]*>[^<]*<\/p>/g);
+    assert.deepEqual(errors, [`<p class="field__error" id="${name}-error" data-error-for="${name}" hidden></p>`]);
+  }
+});
+
 test('画面に直接書いたスクリプトは、アクセス解析と広告の決まった形だけで、入力値を渡していない', async () => {
   const html = await renderPage();
   const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>(.*?)<\/script>/gs)].map(([, code]) => code.trim().split(/\s*\n\s*/));

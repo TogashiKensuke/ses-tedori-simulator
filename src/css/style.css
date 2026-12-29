@@ -172,6 +172,18 @@ a {
   color: var(--color-muted);
 }
 
+.field input[aria-invalid="true"],
+.kokuho-table input[aria-invalid="true"] {
+  border-color: var(--error-fg);
+  box-shadow: 0 0 0 1px var(--error-fg);
+}
+
+.field__error {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--error-fg);
+}
+
 .segmented {
   display: flex;
   flex-wrap: wrap;
@@ -207,6 +219,17 @@ ul.note,
   padding: 4px 8px;
   text-align: left;
   font-size: 0.9rem;
+}
+
+.kokuho-table td {
+  vertical-align: baseline;
+}
+
+/* 文の長さで列の幅が変わらないよう、入力欄の幅で折り返す */
+.kokuho-table .field__error {
+  width: 0;
+  min-width: 100%;
+  margin-top: 4px;
 }
 
 .kokuho-table thead th {

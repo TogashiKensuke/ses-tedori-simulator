@@ -18,13 +18,14 @@ import { YEN_PER_MAN, formatNumber } from './format.js';
  * - 月単価の上限は分岐点の探索範囲の上限に合わせる（それより高い単価では分岐点の表示と矛盾するため）
  * - 年齢は国民年金（20歳〜）から介護保険の第2号被保険者（〜64歳）まで
  *   （65歳以上は介護保険料の徴収方法が変わり、本ツールの計算の前提から外れるため入力させない）
+ * - 国保の2つは複数の欄で使うため label を持たない（欄の名前は区分と KOKUHO_FIELDS から組み立てる）
  */
 export const INPUT_LIMITS = {
   monthlyPrice: { label: 'SES 月単価', min: 0.1, max: BREAKEVEN_SEARCH.max / YEN_PER_MAN, decimals: 1, unit: '万円' },
   salary: { label: '会社員年収', min: 100, max: 5_000, decimals: 0, unit: '万円' },
   age: { label: '年齢', min: KOKUNEN_AGE.min, max: KAIGO_AGE.max, decimals: 0, unit: '歳' },
-  kokuhoRate: { label: '国保の所得割率', min: 0, max: 100, decimals: RATE_DECIMALS, unit: '%' },
-  kokuhoYen: { label: '国保の均等割・賦課限度額', min: 0, max: 100_000_000, decimals: 0, unit: '円' },
+  kokuhoRate: { min: 0, max: 100, decimals: RATE_DECIMALS, unit: '%' },
+  kokuhoYen: { min: 0, max: 100_000_000, decimals: 0, unit: '円' },
 };
 
 /** 経費の入力方法ごとの表示と範囲（範囲の書き方は INPUT_LIMITS と同じ） */
@@ -62,9 +63,9 @@ export const INPUT_DEFAULTS = {
 
 /** 国保料率の上書き欄で、区分ごとに持つ入力項目 */
 export const KOKUHO_FIELDS = [
-  { field: 'rate', label: '所得割率（%）', limits: INPUT_LIMITS.kokuhoRate },
-  { field: 'perCapita', label: '均等割（円）', limits: INPUT_LIMITS.kokuhoYen },
-  { field: 'cap', label: '賦課限度額（円）', limits: INPUT_LIMITS.kokuhoYen },
+  { field: 'rate', label: '所得割率', limits: INPUT_LIMITS.kokuhoRate },
+  { field: 'perCapita', label: '均等割', limits: INPUT_LIMITS.kokuhoYen },
+  { field: 'cap', label: '賦課限度額', limits: INPUT_LIMITS.kokuhoYen },
 ];
 
 /** 国保料率の上書き欄の name 属性（例：kokuho-iryo-rate） */
@@ -88,9 +89,9 @@ export function ageRangeText(range) {
 }
 
 /** エラー文（例：「年齢は 20〜64歳の整数で入力してください。」） */
-function limitError(limits) {
+function limitError(label, limits) {
   const precision = limits.decimals === 0 ? '整数' : `小数第${limits.decimals}位までの数値`;
-  return `${limits.label}は ${rangeText(limits)}の${precision}で入力してください。`;
+  return `${label}は ${rangeText(limits)}の${precision}で入力してください。`;
 }
 
 /** 想定外の値は初期値の入力方法として扱う */
@@ -130,53 +131,64 @@ function manToYen(man) {
   return Math.round(man * YEN_PER_MAN);
 }
 
-function parseKokuhoRates(get) {
-  const rates = [];
-  for (const r of KOKUHO_DEFAULT) {
-    const rate = { ...r };
-    for (const { field, limits } of KOKUHO_FIELDS) {
-      const value = parseNumber(get(kokuhoFieldName(r.key, field)));
-      if (!isValid(value, limits)) return { error: limitError(limits) };
-      rate[field] = roundTo(value, limits.decimals);
-    }
-    rates.push(rate);
-  }
-  return { rates };
+/** 検証する欄の一覧（画面の並び順）。name は入力欄の name 属性、label はエラー文に出す欄の名前 */
+function fieldsToCheck(expenseMode) {
+  const { monthlyPrice, salary, age } = INPUT_LIMITS;
+  const expense = EXPENSE_MODES[expenseMode];
+  return [
+    { name: 'monthlyPrice', label: monthlyPrice.label, limits: monthlyPrice },
+    { name: 'expenseValue', label: expense.label, limits: expense },
+    { name: 'salary', label: salary.label, limits: salary },
+    { name: 'age', label: age.label, limits: age },
+    ...KOKUHO_DEFAULT.flatMap((r) =>
+      KOKUHO_FIELDS.map(({ field, label, limits }) => ({
+        name: kokuhoFieldName(r.key, field),
+        label: `国保の${r.label}の${label}`,
+        limits,
+      })),
+    ),
+  ];
 }
 
 /**
  * フォームの値から計算用の入力を組み立てる。
  * @param {(name: string) => string} get name 属性から入力欄の文字列を返す関数
- * @returns {{ input: object } | { error: string }}
+ * @returns {{ input: object, errors: Map<string, string> } | { error: string, errors: Map<string, string> }}
+ *   errors は間違いのある欄の name → エラー文（画面の並び順）。error はその先頭の文
  */
 export function parseInputs(get) {
-  const monthlyMan = parseNumber(get('monthlyPrice'));
-  const salaryMan = parseNumber(get('salary'));
-  const age = parseNumber(get('age'));
   const expenseMode = resolveExpenseMode(get('expenseMode'));
-  const expenseValue = parseNumber(get('expenseValue'));
-
-  const checks = [
-    [monthlyMan, INPUT_LIMITS.monthlyPrice],
-    [expenseValue, EXPENSE_MODES[expenseMode]],
-    [salaryMan, INPUT_LIMITS.salary],
-    [age, INPUT_LIMITS.age],
-  ];
-  for (const [value, limits] of checks) {
-    if (!isValid(value, limits)) return { error: limitError(limits) };
+  const values = {};
+  const errors = new Map();
+  for (const { name, label, limits } of fieldsToCheck(expenseMode)) {
+    const value = parseNumber(get(name));
+    if (isValid(value, limits)) values[name] = roundTo(value, limits.decimals);
+    else errors.set(name, limitError(label, limits));
   }
-  const kokuho = parseKokuhoRates(get);
-  if (kokuho.error) return { error: kokuho.error };
+  if (errors.size > 0) return { error: [...errors.values()][0], errors };
 
   return {
+    errors,
     input: {
-      monthlyPrice: manToYen(monthlyMan),
-      salary: manToYen(salaryMan),
-      age: roundTo(age, INPUT_LIMITS.age.decimals),
-      expense: { mode: expenseMode, value: roundTo(expenseValue, EXPENSE_MODES[expenseMode].decimals) },
-      kokuhoRates: kokuho.rates,
+      monthlyPrice: manToYen(values.monthlyPrice),
+      salary: manToYen(values.salary),
+      age: values.age,
+      expense: { mode: expenseMode, value: values.expenseValue },
+      kokuhoRates: KOKUHO_DEFAULT.map((r) => ({
+        ...r,
+        ...Object.fromEntries(KOKUHO_FIELDS.map(({ field }) => [field, values[kokuhoFieldName(r.key, field)]])),
+      })),
     },
   };
+}
+
+/**
+ * 欄のすぐ下にエラー文を出す欄の name。
+ * 打っている途中の欄には新しく出さないため、新しく出すのは revealNames（離れた欄など）だけにする。
+ * 一度出した欄（shownNames）は、正しい値になるまで出し続ける。
+ */
+export function namesShowingError(errors, shownNames, revealNames) {
+  return new Set([...shownNames, ...revealNames].filter((name) => errors.has(name)));
 }
 
 /**

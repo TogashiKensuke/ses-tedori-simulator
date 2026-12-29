@@ -11,6 +11,7 @@ import {
   EXPENSE_MODES,
   KOKUHO_FIELDS,
   kokuhoFieldName,
+  namesShowingError,
   parseInputs,
   parseNumber,
   convertExpenseValue,
@@ -21,6 +22,10 @@ import {
 const form = document.getElementById('inputs');
 const errorEl = document.getElementById('input-error');
 const resultsEl = document.getElementById('results');
+
+/** 今の入力の間違い（name → エラー文）と、そのうち欄のすぐ下に文を出している欄の name */
+let fieldErrors = new Map();
+let shownErrorNames = new Set();
 
 function fieldValue(name) {
   return form.elements[name]?.value ?? '';
@@ -80,9 +85,29 @@ function renderReformRows(age) {
   document.getElementById('reform-rows').replaceChildren(...rows);
 }
 
+/**
+ * 直近の update() の検証結果で、欄のすぐ下のエラー文と印を更新する。
+ * candidateNames は新しく文を出してよい欄。そのうち、まだ入力中の（フォーカスがある）欄には出さない。
+ * 別のウィンドウに切り替えたときや、押している間に欄へ戻ったときは、focusout の後もフォーカスが残っている。
+ */
+function renderFieldErrors(candidateNames = []) {
+  const revealNames = [...candidateNames].filter((name) => form.elements[name] !== document.activeElement);
+  shownErrorNames = namesShowingError(fieldErrors, shownErrorNames, revealNames);
+  for (const el of form.querySelectorAll('[data-error-for]')) {
+    const name = el.dataset.errorFor;
+    const shown = shownErrorNames.has(name);
+    el.textContent = shown ? fieldErrors.get(name) : '';
+    el.hidden = !shown;
+    if (shown) form.elements[name].setAttribute('aria-invalid', 'true');
+    else form.elements[name].removeAttribute('aria-invalid');
+  }
+}
+
 function update() {
   const result = parseInputs(fieldValue);
   const { error } = result;
+  fieldErrors = result.errors;
+  renderFieldErrors();
   errorEl.hidden = !error;
   resultsEl.hidden = Boolean(error);
   if (error) {
@@ -126,6 +151,7 @@ function onExpenseModeChange() {
   if (converted !== null) form.elements.expenseValue.value = String(converted);
   syncExpenseUi();
   update();
+  renderFieldErrors(['expenseValue']);
 }
 
 function resetKokuho() {
@@ -137,6 +163,34 @@ function resetKokuho() {
   update();
 }
 
+/**
+ * 欄を離れたら、その欄の間違いを出す。
+ * マウスを押した時点で出すと、下にあるボタンなどの位置がずれてクリックが効かなくなるため、押している間は離すまで待つ。
+ */
+function setupRevealOnLeave() {
+  let mousePressed = false;
+  const pendingNames = new Set();
+  const revealPending = () => {
+    if (pendingNames.size === 0) return;
+    renderFieldErrors(pendingNames);
+    pendingNames.clear();
+  };
+  form.addEventListener('focusout', (event) => {
+    pendingNames.add(event.target.name);
+    if (!mousePressed) revealPending();
+  });
+  document.addEventListener('mousedown', () => {
+    mousePressed = true;
+  });
+  // 右クリックのメニューやドラッグでは mouseup が届かないことがあるため、dragend とキー操作でも待つのをやめる
+  for (const type of ['mouseup', 'dragend', 'keydown']) {
+    document.addEventListener(type, () => {
+      mousePressed = false;
+      setTimeout(revealPending); // mouseup の直後に届く click より後に出す（ほかの2つも処理をそろえている）
+    });
+  }
+}
+
 form.addEventListener('input', (event) => {
   // 経費の入力方法の切替は、値を換算してから再計算する（change で処理）
   if (event.target.name !== 'expenseMode') update();
@@ -144,9 +198,12 @@ form.addEventListener('input', (event) => {
 form.addEventListener('change', (event) => {
   if (event.target.name === 'expenseMode') onExpenseModeChange();
 });
+
+setupRevealOnLeave();
 form.addEventListener('submit', (event) => event.preventDefault());
 document.getElementById('kokuho-reset').addEventListener('click', resetKokuho);
 
-// 戻る操作などでブラウザが入力値を復元した場合も、経費の単位表示をそれに合わせる
+// 戻る操作などで、ここより前にブラウザが入力値を復元した場合も、経費の単位表示とエラー文をそれに合わせる
 syncExpenseUi();
 update();
+renderFieldErrors(fieldErrors.keys());
