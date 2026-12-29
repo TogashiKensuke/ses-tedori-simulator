@@ -27,6 +27,9 @@ const resultsEl = document.getElementById('results');
 let fieldErrors = new Map();
 let shownErrorNames = new Set();
 
+/** 直近の update() が使った欄の値（name → 文字列） */
+const usedValues = new Map();
+
 function fieldValue(name) {
   return form.elements[name]?.value ?? '';
 }
@@ -103,8 +106,16 @@ function renderFieldErrors(candidateNames = []) {
   }
 }
 
+/** 欄の値を返し、計算に使った値として usedValues に残す */
+function readAndRecord(name) {
+  const value = fieldValue(name);
+  usedValues.set(name, value);
+  return value;
+}
+
 function update() {
-  const result = parseInputs(fieldValue);
+  syncExpenseUi(); // 復元された直後に別の欄へ入力されても単位が合うよう、切り替えのときだけでなく毎回合わせる
+  const result = parseInputs(readAndRecord);
   const { error } = result;
   fieldErrors = result.errors;
   renderFieldErrors();
@@ -149,7 +160,6 @@ function onExpenseModeChange() {
     parseNumber(fieldValue('monthlyPrice')),
   );
   if (converted !== null) form.elements.expenseValue.value = String(converted);
-  syncExpenseUi();
   update();
   renderFieldErrors(['expenseValue']);
 }
@@ -191,6 +201,30 @@ function setupRevealOnLeave() {
   }
 }
 
+/** 欄に今入っている値（初期値や、ブラウザが復元した値）に、結果とエラー文を合わせる */
+function syncWithFields() {
+  update();
+  renderFieldErrors(fieldErrors.keys());
+}
+
+/**
+ * ほかのページから戻ったとき、ブラウザは input も change も出さずに欄の値を復元する。
+ * Chromium ではこのファイルの実行より後になるため、復元されていたら計算し直す。
+ * 復元は遅くても pageshow までに済むが、pageshow は広告などの読み込みが終わるまで来ない。
+ * 最初の描画より後に復元されることも多く、1回の確認では足りないので、読み込みが終わるまで描画のたびに確かめる。
+ */
+function setupSyncOnRestore() {
+  const syncIfRestored = () => {
+    if ([...usedValues].some(([name, value]) => fieldValue(name) !== value)) syncWithFields();
+  };
+  const checkEachFrame = () => {
+    syncIfRestored();
+    if (document.readyState !== 'complete') requestAnimationFrame(checkEachFrame);
+  };
+  requestAnimationFrame(checkEachFrame);
+  window.addEventListener('pageshow', syncIfRestored);
+}
+
 form.addEventListener('input', (event) => {
   // 経費の入力方法の切替は、値を換算してから再計算する（change で処理）
   if (event.target.name !== 'expenseMode') update();
@@ -203,7 +237,5 @@ setupRevealOnLeave();
 form.addEventListener('submit', (event) => event.preventDefault());
 document.getElementById('kokuho-reset').addEventListener('click', resetKokuho);
 
-// 戻る操作などで、ここより前にブラウザが入力値を復元した場合も、経費の単位表示とエラー文をそれに合わせる
-syncExpenseUi();
-update();
-renderFieldErrors(fieldErrors.keys());
+syncWithFields();
+setupSyncOnRestore();

@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   INPUT_LIMITS,
-  INPUT_DEFAULTS,
   EXPENSE_MODES,
   KOKUHO_FIELDS,
   parseInputs,
@@ -18,14 +17,11 @@ import {
 } from '../src/js/inputs.js';
 import { KOKUHO_DEFAULT, BREAKEVEN_SEARCH } from '../src/js/constants.js';
 import { YEN_PER_MAN } from '../src/js/format.js';
+import { defaultFieldValues } from '../test-helpers/default-field-values.js';
 
 /** 画面の初期値どおりのフォーム。overrides で一部を差し替える */
 function formWith(overrides = {}) {
-  const values = Object.fromEntries(Object.entries(INPUT_DEFAULTS).map(([k, v]) => [k, String(v)]));
-  for (const r of KOKUHO_DEFAULT) {
-    for (const { field } of KOKUHO_FIELDS) values[kokuhoFieldName(r.key, field)] = String(r[field]);
-  }
-  Object.assign(values, overrides);
+  const values = { ...defaultFieldValues(), ...overrides };
   return (name) => values[name] ?? '';
 }
 
