@@ -12,6 +12,7 @@ import {
   parseInputs,
   convertExpenseValue,
   kokuhoFieldName,
+  namesShowingError,
   resolveExpenseMode,
   stepOf,
 } from '../src/js/inputs.js';
@@ -97,6 +98,61 @@ test('エラー文は範囲を含む', () => {
     parseInputs(formWith({ monthlyPrice: '301' })).error,
     'SES 月単価は 0.1〜300万円の小数第1位までの数値で入力してください。',
   );
+});
+
+test('国保のエラー文から、区分と項目の両方が分かる', () => {
+  const messages = KOKUHO_DEFAULT.flatMap((r) =>
+    KOKUHO_FIELDS.map(({ field }) => {
+      const { error } = parseInputs(formWith({ [kokuhoFieldName(r.key, field)]: '-1' }));
+      return error.slice(0, error.indexOf(' '));
+    }),
+  );
+  assert.deepEqual(messages, [
+    '国保の医療分の所得割率は',
+    '国保の医療分の均等割は',
+    '国保の医療分の賦課限度額は',
+    '国保の支援分の所得割率は',
+    '国保の支援分の均等割は',
+    '国保の支援分の賦課限度額は',
+    '国保の子ども分の所得割率は',
+    '国保の子ども分の均等割は',
+    '国保の子ども分の賦課限度額は',
+    '国保の介護分の所得割率は',
+    '国保の介護分の均等割は',
+    '国保の介護分の賦課限度額は',
+  ]);
+});
+
+test('間違いのある欄をすべて、欄の name とエラー文の組で画面の並び順に返す', () => {
+  const kodomoCap = kokuhoFieldName('kodomo', 'cap');
+  const { error, errors } = parseInputs(
+    formWith({ [kodomoCap]: '1.5', age: '66', expenseMode: 'yen', expenseValue: '', monthlyPrice: '700000' }),
+  );
+  assert.deepEqual(
+    [...errors],
+    [
+      ['monthlyPrice', 'SES 月単価は 0.1〜300万円の小数第1位までの数値で入力してください。'],
+      ['expenseValue', '経費（年額）は 0〜1,000,000,000円の整数で入力してください。'],
+      ['age', '年齢は 20〜64歳の整数で入力してください。'],
+      [kodomoCap, '国保の子ども分の賦課限度額は 0〜100,000,000円の整数で入力してください。'],
+    ],
+  );
+  assert.equal(error, errors.get('monthlyPrice'));
+  assert.equal(parseInputs(formWith()).errors.size, 0);
+});
+
+test('欄の下のエラーは、離れた欄だけに新しく出し、正しい値になるまで出し続ける', () => {
+  const wrong = new Map([['age', '年齢の文'], ['salary', '年収の文']]);
+  const none = new Set();
+  // 打っている途中（離れた欄が無い）
+  assert.deepEqual(namesShowingError(wrong, none, []), none);
+  // 離れた欄だけに出す。正しい値の欄を離れても出さない
+  assert.deepEqual(namesShowingError(wrong, none, ['age', 'monthlyPrice']), new Set(['age']));
+  // 出た後は、打ち直している間も、ほかの欄を離れても残る
+  assert.deepEqual(namesShowingError(wrong, new Set(['age']), []), new Set(['age']));
+  assert.deepEqual(namesShowingError(wrong, new Set(['age']), ['salary']), new Set(['age', 'salary']));
+  // 正しい値になったら、離れるのを待たずに消える
+  assert.deepEqual(namesShowingError(new Map(), new Set(['age']), []), none);
 });
 
 test('誤差程度の小数は丸めてから計算に渡す', () => {

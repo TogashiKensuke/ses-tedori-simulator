@@ -22,7 +22,11 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
 {%- set ogImageAlt = "フリーと会社員、手取りが逆転する月単価は？ SES手取り比較シミュレーター。税制に基づく概算です。税務アドバイスではありません。" -%}
 {#- 数値の入力欄。範囲と step は limits（INPUT_LIMITS の1項目）から出す -#}
 {%- macro numberInput(name, lim, value, label, id="", inputmode="decimal") -%}
-<input{% if id %} id="{{ id }}"{% endif %} name="{{ name }}" type="number" inputmode="{{ inputmode }}" min="{{ lim.min }}" max="{{ lim.max }}" step="{{ lim | step }}" value="{{ value }}" aria-label="{{ label }}" required>
+<input{% if id %} id="{{ id }}"{% endif %} name="{{ name }}" type="number" inputmode="{{ inputmode }}" min="{{ lim.min }}" max="{{ lim.max }}" step="{{ lim | step }}" value="{{ value }}" aria-label="{{ label }}" aria-describedby="{{ name }}-error" required>
+{%- endmacro -%}
+{#- 数値の入力欄のすぐ下に出すエラー文。numberInput と同じ name で必ず組にする。中身と表示は app.js が切り替える -#}
+{%- macro fieldError(name) -%}
+<p class="field__error" id="{{ name }}-error" data-error-for="{{ name }}" hidden></p>
 {%- endmacro -%}
 {#- 所得税・住民税の内訳行。会社員とフリーで同じ形 -#}
 {%- macro taxRows(prefix) %}
@@ -90,6 +94,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
             {{ numberInput("monthlyPrice", limits.monthlyPrice, defaults.monthlyPrice, limits.monthlyPrice.label, id="monthly-price") }}
             <span class="unit">{{ limits.monthlyPrice.unit }}</span>
           </div>
+          {{ fieldError("monthlyPrice") }}
           <p class="field__hint">消費税込みの月額請求額</p>
         </div>
 
@@ -105,6 +110,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
             {{ numberInput("expenseValue", expenseMode, defaults.expenseValue, expenseMode.label, id="expense-value") }}
             <span class="unit" id="expense-unit">{{ expenseMode.unit }}</span>
           </div>
+          {{ fieldError("expenseValue") }}
           <p class="field__hint" id="expense-hint">{{ expenseMode.hint }}</p>
         </fieldset>
 
@@ -114,6 +120,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
             {{ numberInput("salary", limits.salary, defaults.salary, limits.salary.label, id="salary") }}
             <span class="unit">{{ limits.salary.unit }}</span>
           </div>
+          {{ fieldError("salary") }}
           <p class="field__hint">賞与を含む年額総支給</p>
         </div>
 
@@ -123,6 +130,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
             {{ numberInput("age", limits.age, defaults.age, limits.age.label, id="age", inputmode="numeric") }}
             <span class="unit">{{ limits.age.unit }}</span>
           </div>
+          {{ fieldError("age") }}
           <p class="field__hint">{{ limits.age | ageRange }}。{{ constants.KAIGO_AGE.min }}歳以上で介護保険がかかります</p>
         </div>
 
@@ -139,7 +147,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
                 <tr>
                   <th scope="col">区分</th>
                   {%- for f in inputs.KOKUHO_FIELDS %}
-                  <th scope="col">{{ f.label }}</th>
+                  <th scope="col">{{ f.label }}（{{ f.limits.unit }}）</th>
                   {%- endfor %}
                 </tr>
               </thead>
@@ -148,7 +156,10 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
                 <tr>
                   <th scope="row">{{ r.label }}{% if r.kaigoOnly %}（{{ kaigoAges }}）{% endif %}</th>
                   {%- for f in inputs.KOKUHO_FIELDS %}
-                  <td>{{ numberInput(inputs.kokuhoFieldName(r.key, f.field), f.limits, r[f.field], r.label + "の" + f.label) }}</td>
+                  <td>
+                    {{ numberInput(inputs.kokuhoFieldName(r.key, f.field), f.limits, r[f.field], r.label + "の" + f.label + "（" + f.limits.unit + "）") }}
+                    {{ fieldError(inputs.kokuhoFieldName(r.key, f.field)) }}
+                  </td>
                   {%- endfor %}
                 </tr>
                 {%- endfor %}
