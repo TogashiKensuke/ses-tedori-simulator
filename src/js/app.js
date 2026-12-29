@@ -75,21 +75,34 @@ function renderValues(view) {
   }
 }
 
-/** 改正前後の差分表。差は増えるとき「＋」、減るとき「−」を付ける */
+/**
+ * 改正前後の差分表。差は増えるとき「＋」、減るとき「−」を付ける。
+ * data-label は、狭い幅で縦に積んだときに見出しの代わりに出す。role が要る理由は index.njk の国保の表のコメントを参照。
+ */
 function renderReformRows(age) {
   const yen = (value) => `${formatYen(value)}／${formatYen(toMonthly(value))}`;
   const sign = (value) => (value > 0 ? '＋' : value < 0 ? '−' : '');
   const signedYen = (value) => `${sign(value)}${formatYen(Math.abs(value))}`;
   const signed = (value, monthly) => `${signedYen(value)}／${signedYen(monthly)}`;
+  const createCell = (tag, label, text) => {
+    const cell = document.createElement(tag);
+    if (tag === 'th') cell.scope = 'row';
+    cell.setAttribute('role', tag === 'th' ? 'rowheader' : 'cell');
+    cell.dataset.label = label;
+    cell.textContent = text;
+    return cell;
+  };
   const rows = calcReformComparison({ age }).map((r) => {
+    const diffCell = createCell('td', '差（年額／月額）', signed(r.diff, r.diffMonthly));
+    diffCell.className = 'reform-table__diff';
     const tr = document.createElement('tr');
-    const cells = [formatMan(r.salary), yen(r.preTakeHome), yen(r.postTakeHome), signed(r.diff, r.diffMonthly)];
-    cells.forEach((text, i) => {
-      const cell = document.createElement(i === 0 ? 'th' : 'td');
-      if (i === 0) cell.scope = 'row';
-      cell.textContent = text;
-      tr.append(cell);
-    });
+    tr.setAttribute('role', 'row');
+    tr.append(
+      createCell('th', '年収', formatMan(r.salary)),
+      createCell('td', '改正前', yen(r.preTakeHome)),
+      createCell('td', '改正後', yen(r.postTakeHome)),
+      diffCell,
+    );
     return tr;
   });
   document.getElementById('reform-rows').replaceChildren(...rows);

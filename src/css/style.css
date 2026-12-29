@@ -472,7 +472,7 @@ ul.note,
   margin-top: 4px;
 }
 
-/* ---- 改正前後の比較表（横スクロールで見せる） ---- */
+/* ---- 改正前後の比較表 ---- */
 
 .reform-table thead th {
   color: var(--color-muted);
@@ -482,4 +482,64 @@ ul.note,
 .reform-table th,
 .reform-table td {
   white-space: nowrap;
+}
+
+/* ---- 狭い幅で、行ごとに縦に積む表（国保の料率の表と改正前後の比較表） ---- */
+
+/* stacked-table を付ける表は、欄に data-label（見出しの代わりに出す文）、表の要素に role を付ける（理由は index.njk の国保の表） */
+
+/* 改正前後の比較表は約680pxあり、左右の余白を足すと画面幅が約744px要る。それより狭い画面で積むよう、余裕を見て767pxで切り替える */
+@media (max-width: 767px) {
+  .stacked-table thead {
+    display: none;
+  }
+
+  .stacked-table tr {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .stacked-table th,
+  .stacked-table td {
+    padding: 2px 0;
+    border-bottom: none;
+    text-align: left;
+  }
+
+  .stacked-table [data-label]::before {
+    content: attr(data-label) "：";
+    color: var(--color-muted);
+  }
+
+  .kokuho-table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* 9em は、いちばん長い見出し「賦課限度額（円）：」が1行に収まる幅 */
+  .kokuho-table td {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 14em);
+    align-items: baseline;
+  }
+
+  .kokuho-table .field__error {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  /* 収まらないときは、数字の途中ではなく見出しの後で折り返す */
+  .reform-table td {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* 知りたいのは差なので、年収のすぐ下に出す */
+  .reform-table th,
+  .reform-table__diff {
+    order: -1;
+    font-weight: 600;
+  }
 }

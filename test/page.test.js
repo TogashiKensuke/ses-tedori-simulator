@@ -229,6 +229,51 @@ test('国保の詳細設定は、app.js が開閉に使う id が付き、国保
   assert.equal(details.match(/<input\b[^>]*\bname="kokuho-/g).length, 12, '4区分×3項目');
 });
 
+/** class に className を含む表の HTML を取り出す */
+function tableHtml(html, className) {
+  const table = html.match(new RegExp(`<table class="[^"]*\\b${className}\\b[^"]*"[^>]*>.*?</table>`, 's'))?.[0];
+  assert.ok(table, `${className} の表がある`);
+  return table;
+}
+
+const columnHeadings = (table) => [...table.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map(([, text]) => text);
+
+test('国保の料率の表は、縦に積んだときに出す見出しが、どの行でも列の見出しと一致する', async () => {
+  const table = tableHtml(await renderPage(), 'kokuho-table');
+  const [, ...headings] = columnHeadings(table); // 先頭の「区分」は行の見出しの列
+  const rows = table.match(/<tbody.*<\/tbody>/s)[0].match(/<tr\b.*?<\/tr>/gs);
+  assert.equal(rows.length, constants.KOKUHO_DEFAULT.length);
+  for (const row of rows) {
+    assert.deepEqual([...row.matchAll(/<td\b[^>]*\bdata-label="([^"]*)"/g)].map(([, label]) => label), headings);
+  }
+});
+
+// app.js が作る行の欄の順（test/app.test.js で確かめている）と対になる
+test('改正前後の比較表の列は、年収・改正前・改正後・差の順に並ぶ', async () => {
+  assert.deepEqual(columnHeadings(tableHtml(await renderPage(), 'reform-table')), [
+    '年収',
+    '改正前の手取り（年額／月額）',
+    '改正後の手取り（年額／月額）',
+    '差（年額／月額）',
+  ]);
+});
+
+/** 表の要素の開始タグに付いているべき role */
+function expectedRole(tag) {
+  const name = tag.match(/^<(\w+)/)[1];
+  if (name === 'th') return tag.includes('scope="col"') ? 'columnheader' : 'rowheader';
+  return { table: 'table', thead: 'rowgroup', tbody: 'rowgroup', tr: 'row', td: 'cell' }[name];
+}
+
+test('狭い幅で縦に積む2つの表は、表として読み上げられるよう、どの要素にも役割を明示している', async () => {
+  const html = await renderPage();
+  for (const className of ['kokuho-table', 'reform-table']) {
+    const tags = tableHtml(html, className).match(/<(?:table|thead|tbody|tr|th|td)\b[^>]*>/g);
+    assert.match(tags[0], /\bstacked-table\b/, `${className} に、縦に積む class が付いている`);
+    for (const tag of tags) assert.equal(tag.match(/\brole="([^"]*)"/)?.[1], expectedRole(tag), tag);
+  }
+});
+
 test('画面に直接書いたスクリプトは、アクセス解析と広告の決まった形だけで、入力値を渡していない', async () => {
   const html = await renderPage();
   const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>(.*?)<\/script>/gs)].map(([, code]) => code.trim().split(/\s*\n\s*/));
