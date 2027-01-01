@@ -17,7 +17,7 @@ import {
   SHAHO_RATES,
   KAIGO_AGE,
   SHOTOKUZEI_TABLE,
-  FUKKO_RATE,
+  FUKAZEI_RATE,
   JUMINZEI,
   AOIRO_KOJO,
   KOKUNEN_MONTHLY,
@@ -62,13 +62,13 @@ function isAgeWithin(age, range) {
   return age >= range.min && age <= range.max;
 }
 
-/** 4.4 所得税（復興特別所得税込み） */
+/** 4.4 所得税（復興特別所得税・防衛特別所得税込み） */
 export function calcShotokuzei(shotoku, shakaiHokenKojo, deductions = DEDUCTION_TABLES) {
   const kisoKojo = findBracket(deductions.kisoKojoShotokuzei, shotoku).amount;
   const kazeiShotoku = floorTo(Math.max(0, shotoku - shakaiHokenKojo - kisoKojo), 1_000); // 千円未満切り捨て
   const { rate, deduction } = findBracket(SHOTOKUZEI_TABLE, kazeiShotoku);
   const baseTax = Math.max(0, applyRate(kazeiShotoku, rate) - deduction);
-  const tax = floorTo(baseTax + applyRate(baseTax, FUKKO_RATE), 100); // 百円未満切り捨て
+  const tax = floorTo(baseTax + applyRate(baseTax, FUKAZEI_RATE), 100); // 百円未満切り捨て
   return { kisoKojo, kazeiShotoku, tax };
 }
 
