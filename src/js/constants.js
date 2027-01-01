@@ -14,8 +14,8 @@
  * 公表された値から順に替えるので、更新の時期が違うものは分けてある。
  * 住民税は同じ年の所得にかかる翌年度分として扱う（SPEC 3.）。
  */
-const INCOME_TAX_YEAR = '令和8年分';
-const RESIDENT_TAX_YEAR = '令和9年度分';
+const INCOME_TAX_YEAR = '令和9年分';
+const RESIDENT_TAX_YEAR = '令和10年度分';
 /** 会社員の社会保険料（SHAHO_RATES）と国民年金保険料（KOKUNEN_MONTHLY） */
 const SHAHO_YEAR = '令和8年度';
 const KOKUHO_YEAR = '令和8年度';
@@ -38,8 +38,8 @@ export const RATE_DECIMALS = 3;
 
 /**
  * 計算に使う控除の表（令和8年度税制改正後）。年度更新ではここを差し替える。
- * 出典：国税庁「令和８年分 年末調整のしかた」3ページ、板橋区「住民税税制改正（令和9年度）」
- * - kyuyoKojo（給与所得控除）：所得税（令和8年分）と、同じ年の所得にかかる住民税（令和9年度分）で共通。
+ * 出典：国税庁タックスアンサー「基礎控除」「給与所得控除」、板橋区「住民税税制改正（令和9年度）」
+ * - kyuyoKojo（給与所得控除）：所得税（令和9年分）と、同じ年の所得にかかる住民税（令和10年度分）で共通。
  *   給与収入 220万円以下は最低保障額 74万円（令和8・9年分／令和9・10年度分の特例込み）。220万円超は改正なし
  * - kisoKojoShotokuzei（所得税の基礎控除）：本則 62万円に、合計所得 489万円以下は 42万円、
  *   489万円超 655万円以下は 5万円を加算（令和8・9年分）。2,350万円超は改正なし
@@ -91,12 +91,12 @@ export const PRE_REFORM_DEDUCTIONS = {
   ],
 };
 
-/** 改正前後の手取り差分表の年収レンジ（円）と、制度の確認日 */
+/** 改正前後の手取り差分表の年収レンジ（円）と、制度の確認日。比較表は2028年1月に外す（ANNUAL_UPDATE.md の「1月に見る項目」） */
 export const REFORM_COMPARISON = {
   salaryMin: 3_000_000,
   salaryMax: 10_000_000,
   salaryStep: 1_000_000,
-  confirmedOn: '2026年12月22日',
+  confirmedOn: '2027年1月1日',
 };
 
 /**
@@ -105,8 +105,8 @@ export const REFORM_COMPARISON = {
  * 住民税・国保は本来前年の所得にかかるが、SPEC 3. のとおり同じ年の所得で計算する。
  */
 export const YEAR_BASIS_NOTES = [
-  `所得税は${INCOME_TAX_YEAR}（1〜12月）として、令和8年度税制改正後の基礎控除・給与所得控除で計算します。`,
-  `住民税は本来前年の所得にかかりますが、本ツールは同じ年（令和8年）の所得で計算します。給与所得控除（改正後）と県民税の税率・均等割は、公表されている${RESIDENT_TAX_YEAR}の値です。市民税の税率・均等割と森林環境税は、令和8年度分からの変更が公表されていないため、同じ値を使っています（2026年12月26日確認）。`,
+  `所得税は${INCOME_TAX_YEAR}（1〜12月）として、令和8年度税制改正後の基礎控除・給与所得控除で計算します。令和9年分から防衛特別所得税（1%）が始まりますが、復興特別所得税が2.1%から1.1%に下がるため、合わせた税率は2.1%のまま変わりません。`,
+  `住民税は本来前年の所得にかかりますが、本ツールは同じ年の所得（${INCOME_TAX_YEAR}）で計算します。給与所得控除（改正後）と県民税の税率・均等割は、公表されている${RESIDENT_TAX_YEAR}の値です。市民税の税率・均等割と森林環境税は、令和8年度分からの変更が公表されていないため、同じ値を使っています（2027年1月1日確認）。`,
   `会社員の社会保険料と国民年金保険料は${SHAHO_YEAR}の値で計算します。令和8年4月分から始まる子ども・子育て支援金も12か月分で計算しています。`,
   `国民健康保険料も本来は前年の所得にかかりますが、公表されている${KOKUHO_YEAR}の料率で計算します。`,
 ];
@@ -146,18 +146,20 @@ export const SHOTOKUZEI_TABLE = [
   { upTo: Infinity, rate: 45, deduction: 4_796_000 },
 ];
 
-/** 復興特別所得税（%） */
-export const FUKKO_RATE = 2.1;
+/** 所得税の付加税（%）。復興特別所得税 1.1% ＋ 防衛特別所得税 1%（令和8年分までは復興特別所得税だけで 2.1%） */
+export const FUKAZEI_RATE = 2.1; // 替えるときは YEAR_BASIS_NOTES の税率の説明も直す
 
-/** 4.5 住民税（横浜市・令和9年度分） */
+/** 4.5 住民税（横浜市・令和10年度分） */
 export const JUMINZEI = {
   shotokuwariRate: 10.018, // 市民税 8% ＋ 県民税 2.018%（水源環境保全税の超過課税を含む）
   kintowari: 5_200, // 市民税 3,900円 ＋ 県民税 1,300円
   shinrinKankyozei: 1_000, // 森林環境税（国税、住民税と併せて徴収）
 };
 
-/** 4.6 青色申告特別控除（e-Tax 申告または優良な電子帳簿保存が前提） */
+/** 4.6 青色申告特別控除（複式簿記で記帳し、期限内に e-Tax で申告することが前提） */
 export const AOIRO_KOJO = 650_000;
+/** 電子帳簿などの要件も満たす場合の青色申告特別控除。計算には使わず、画面の注記にだけ出す */
+export const AOIRO_KOJO_MAX = 750_000;
 
 /** 4.7 国民年金保険料の月額（令和8年度） */
 export const KOKUNEN_MONTHLY = 17_920;
@@ -197,17 +199,32 @@ export const BREAKEVEN_SEARCH = {
 export const SOURCES = [
   {
     key: 'kisoKojo',
-    label: '国税庁「令和８年度税制改正による所得税の基礎控除の引上げ等について」（所得税の基礎控除・給与所得控除）',
-    url: 'https://www.nta.go.jp/users/gensen/2026kiso/index.htm',
+    label: '国税庁タックスアンサー「基礎控除」（所得税の基礎控除）',
+    url: 'https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1199.htm',
   },
   {
-    key: 'nenmatsuChosei',
-    label: '国税庁「令和８年分 年末調整のしかた」昨年と比べて変わった点（所得税の基礎控除・給与所得控除の表）',
-    url: 'https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/102.pdf',
+    key: 'kyuyoKojo',
+    label: '国税庁タックスアンサー「給与所得控除」（所得税の給与所得控除）',
+    url: 'https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1410.htm',
+  },
+  {
+    key: 'shotokuzei',
+    label: '国税庁タックスアンサー「所得税の税率」（所得税の税率）',
+    url: 'https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm',
+  },
+  {
+    key: 'fukazei',
+    label: '国税庁「防衛特別所得税及び復興特別所得税の源泉徴収のあらまし」（令和9年からの付加税の税率）',
+    url: 'https://www.nta.go.jp/publication/pamph/pdf/0026005-024_02.pdf',
+  },
+  {
+    key: 'aoiroKojo',
+    label: '国税庁「青色申告特別控除の適用判定フローチャート」（令和9年分からの青色申告特別控除の額と条件）',
+    url: 'https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026011-122.pdf',
   },
   {
     key: 'juminzeiKaisei',
-    label: '板橋区「住民税税制改正（令和9年度）」（住民税の給与所得控除。令和9年度分は全国共通の改正）',
+    label: '板橋区「住民税税制改正（令和9年度）」（住民税の給与所得控除。令和9・10年度分は全国共通の改正）',
     url: 'https://www.city.itabashi.tokyo.jp/tetsuduki/zei/shiryo/1066813.html',
   },
   {

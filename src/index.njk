@@ -30,7 +30,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
 {%- endmacro -%}
 {#- 所得税・住民税の内訳行。会社員とフリーで同じ形 -#}
 {%- macro taxRows(prefix) %}
-              <tr class="detail-table__group"><th scope="row">所得税（復興特別所得税込み）</th><td data-out="{{ prefix }}.shotokuzei.tax" data-sign="minus"></td></tr>
+              <tr class="detail-table__group"><th scope="row">所得税（復興特別所得税・防衛特別所得税込み）</th><td data-out="{{ prefix }}.shotokuzei.tax" data-sign="minus"></td></tr>
               <tr class="detail-table__group"><th scope="row">住民税</th><td data-out="{{ prefix }}.juminzei.total" data-sign="minus"></td></tr>
               <tr class="detail-table__sub"><th scope="row">所得割</th><td data-out="{{ prefix }}.juminzei.shotokuwari"></td></tr>
               <tr class="detail-table__sub"><th scope="row">均等割</th><td data-out="{{ prefix }}.juminzei.kintowari"></td></tr>
@@ -220,7 +220,7 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
     <!-- 令和8年度税制改正の前後比較（会社員の手取り。年齢は入力欄の値を使う） -->
     <section class="panel" aria-labelledby="reform-title">
       <h2 id="reform-title">令和8年度税制改正の前後比較（会社員）</h2>
-      <p class="note">年収別に、改正前（令和7年分）の控除の表と改正後（令和8年分）の控除の表で会社員の手取りを比べます（年齢は上の入力欄の値）。基礎控除の引上げ（本則{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[2].amount | man }}に特例加算。合計所得金額{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].upTo | man }}以下で合計{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].amount | man }}）は、所得税だけに効きます。給与所得控除の最低保障額{{ constants.DEDUCTION_TABLES.kyuyoKojo[0].add | man }}の特例は所得税と住民税の両方に効きますが、対象は年収{{ constants.DEDUCTION_TABLES.kyuyoKojo[0].upTo | man }}以下です。そのため、この表（年収{{ constants.REFORM_COMPARISON.salaryMin | man }}〜{{ constants.REFORM_COMPARISON.salaryMax | man }}）の手取りの差は、すべて基礎控除の引上げによる所得税（復興特別所得税を含む）の差です。住民税と社会保険料は変わりません。</p>
+      <p class="note">年収別に、改正前（令和7年分）の控除の表と改正後（令和8・9年分）の控除の表で会社員の手取りを比べます（年齢は上の入力欄の値）。基礎控除の引上げ（本則{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[2].amount | man }}に特例加算。合計所得金額{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].upTo | man }}以下で合計{{ constants.DEDUCTION_TABLES.kisoKojoShotokuzei[0].amount | man }}）は、所得税だけに効きます。給与所得控除の最低保障額{{ constants.DEDUCTION_TABLES.kyuyoKojo[0].add | man }}の特例は所得税と住民税の両方に効きますが、対象は年収{{ constants.DEDUCTION_TABLES.kyuyoKojo[0].upTo | man }}以下です。そのため、この表（年収{{ constants.REFORM_COMPARISON.salaryMin | man }}〜{{ constants.REFORM_COMPARISON.salaryMax | man }}）の手取りの差は、すべて基礎控除の引上げによる所得税（復興特別所得税などの付加税を含む）の差です。住民税と社会保険料は変わりません。</p>
       <div class="table-scroll">
         <table class="detail-table reform-table stacked-table" role="table">
           <thead role="rowgroup">
@@ -231,10 +231,10 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
       </div>
       <ul class="note">
         <li>年収{{ constants.SHAHO_CAP_NOTICE_SALARY | man }}を超える行は、実際より手取りが低めに出る場合があります。</li>
-        <li>令和8年分の所得税は、2026年12月の年末調整で精算します（毎月の源泉徴収では経過措置として改正前の扱いが続くため、年末調整で差額が戻ります）。</li>
-        <li>個人住民税の基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}のまま据え置きです。所得税の基礎控除の引上げとは別で、混同しないでください。住民税には給与所得控除の最低保障額の特例（令和9年度分）だけが効きます。</li>
+        <li>令和8年分の所得税の差額は、2026年12月の年末調整で精算する扱いでした。</li>
+        <li>個人住民税の基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}のまま据え置きです。所得税の基礎控除の引上げとは別で、混同しないでください。住民税には給与所得控除の最低保障額の特例（令和9・10年度分）だけが効きます。</li>
         <li>課税最低限「178万円」は、給与収入のみ・他の所得なし・社会保険料や住民税を含まない所得税だけの前提の値です（給与収入178万円で所得税0、これを超えると課税が始まります）。</li>
-        <li>制度の数値は国税庁の公表資料で{{ constants.REFORM_COMPARISON.confirmedOn }}に確認しました（出典はページ下部のリンク）。概算であり、{{ adviceNotice }}</li>
+        <li>制度の数値は国税庁と自治体の公表資料で{{ constants.REFORM_COMPARISON.confirmedOn }}に確認しました（出典はページ下部のリンク）。概算であり、{{ adviceNotice }}</li>
       </ul>
     </section>
 
@@ -311,7 +311,8 @@ description: SESの月単価と経費、会社員の年収を入れると、個�
         <ul>
           <li>単身・扶養なし、給与／事業以外の所得なし。配偶者控除・扶養控除・住宅ローン控除・ふるさと納税などは扱いません。</li>
           <li>会社員：社会保険料は「年収×本人負担率」で年額を計算します（標準報酬月額の等級・上限は反映しません）。健康保険・介護保険は協会けんぽ（{{ constants.PREFECTURE_LABEL }}）の料率です。</li>
-          <li>フリー：青色申告特別控除{{ constants.AOIRO_KOJO | man }}（e-Tax 申告または優良な電子帳簿保存が前提）、事業主本人のみ（従業員なし）。個人事業税（税率{{ constants.KOJIN_JIGYOZEI.rate }}%）を含み、初年度前提のため翌年の経費算入の効果は反映しません。</li>
+          <li>フリー：青色申告特別控除{{ constants.AOIRO_KOJO | man }}（複式簿記で記帳し、期限内に e-Tax で申告することが前提）、事業主本人のみ（従業員なし）。個人事業税（税率{{ constants.KOJIN_JIGYOZEI.rate }}%）を含み、初年度前提のため翌年の経費算入の効果は反映しません。</li>
+          <li>青色申告特別控除は、上の前提に加えて「優良な電子帳簿の保存」か「デジタルシームレス保存」の要件を満たし、税務署に届け出ると、最高{{ constants.AOIRO_KOJO_MAX | man }}になります。本ツールは{{ constants.AOIRO_KOJO | man }}で計算するため、この場合のフリーの手取りは実際より少なめに、分岐点の月単価は実際より高めに出ます。</li>
           <li>国民健康保険料は{{ constants.KOKUHO_RATES_LABEL }}の料率（被保険者1人）を初期値としています。「国保料率を書き換える」から自分の自治体の値に変えられます。</li>
           <li>住民税は{{ constants.MUNICIPALITY_LABEL }}の税率・均等割で計算します。調整控除は省略し、基礎控除は{{ constants.KISO_KOJO_JUMINZEI | man }}で固定しています。</li>
           <li>年齢は{{ limits.age | ageRange }}が対象です。国民年金保険料は{{ constants.KOKUNEN_AGE | ageRange }}、介護保険料は{{ kaigoAges }}で計算します。</li>

@@ -140,6 +140,11 @@ describe('一覧（ANNUAL_UPDATE.md）', () => {
     }
   });
 
+  // オーナーが決めた一度きりの予定。「分かっていること」の書き換えで消えないように見張る。比較表を外すときに、このテストも消す
+  test('2028年1月の知らせに、改正前後の比較表を外す予定が載る', () => {
+    assert.match(buildIssue('2028-01', issueOptions).body, /2028年1月に、改正前後の比較表[^\n]*を画面から外す/);
+  });
+
   test('画面の出典は、どれも確認の月のどれかに載る', () => {
     const bodies = CHECK_MONTHS.map((month) => buildIssue(`2027-0${month}`, issueOptions).body).join('\n');
     for (const { label, url } of SOURCES) assert.ok(bodies.includes(`[${label}](${url})`), label);
