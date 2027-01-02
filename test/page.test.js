@@ -144,6 +144,14 @@ test('消費税の納税が入っていないことと、ずれる向きを、�
   assert.ok(assumption.endsWith(direction));
 });
 
+test('就業者負担軽減支援金が手取りに入っていないことと、金額が政府の案であることを、計算の前提に出す', async () => {
+  const note = (await renderPage()).match(/<li>([^<]*就業者負担軽減支援金.*?)<\/li>/)?.[1];
+  assert.ok(note, '計算の前提に支援金の項目がある');
+  assert.ok(note.includes('手取りに入れていません。'));
+  assert.match(note, /政府の案では、令和9年度分は、扶養する子どもがいない場合、最大で年2\.7万円です。[^<]*給与収入480万円（合計所得340万円）以上では0円になります。子どもがいる場合は、額も所得の上限も変わります。[^<]*正式な額は未定です（2027年1月2日確認。/);
+  assert.match(note, /<a href="https:\/\/futankeigen-shienkin\.go\.jp\/[^"]*"/);
+});
+
 const ANALYTICS = 'アクセス解析（Google アナリティクス）';
 const ADS = '広告（Google AdSense）';
 const renderPolicy = () => renderPage({ url: '/privacy.html' });
