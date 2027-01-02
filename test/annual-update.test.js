@@ -145,6 +145,16 @@ describe('一覧（ANNUAL_UPDATE.md）', () => {
     assert.match(buildIssue('2028-01', issueOptions).body, /2028年1月に、改正前後の比較表[^\n]*を画面から外す/);
   });
 
+  // オーナーが決めた予定。計算に入れるかを決め終えたら、このテストも消す
+  test('就業者負担軽減支援金の確認が毎回の知らせに、計算に入れるかの再検討が4月の知らせに載る', () => {
+    for (const month of CHECK_MONTHS) {
+      assert.match(buildIssue(`2028-0${month}`, issueOptions).body, /就業者負担軽減支援金[^]*\(https:\/\/futankeigen-shienkin\.go\.jp\/\)/);
+    }
+    const april = buildIssue('2028-04', issueOptions).body;
+    assert.match(april, /令和10年度分[^\n]*正式な額が決まったら、[^\n]*計算に入れるかをオーナーに聞く/);
+    assert.match(april, /計算に使うのは、画面の所得税の年分の翌年度分/); // 支給の年度を取り違えないため
+  });
+
   test('画面の出典は、どれも確認の月のどれかに載る', () => {
     const bodies = CHECK_MONTHS.map((month) => buildIssue(`2027-0${month}`, issueOptions).body).join('\n');
     for (const { label, url } of SOURCES) assert.ok(bodies.includes(`[${label}](${url})`), label);
